@@ -1,0 +1,16 @@
+2025-04-01T11:22:16.550+0800	[31mERROR[0m	api</v1/cs/configs>,method:<GET>, params:<{"dataId":"goods-srv.json","group":"dev","tenant":"142afe88-c70c-4549-b304-9e9bce568423"}>, call domain error:<[404] config data not exist
+> , result:<config data not exist
+>
+2025-04-01T11:22:16.575+0800	[31mERROR[0m	api</v1/cs/configs>,method:<GET>, params:<{"dataId":"goods-srv.json","group":"dev","tenant":"142afe88-c70c-4549-b304-9e9bce568423"}>, call domain error:<[404] config data not exist
+> , result:<config data not exist
+>
+2025-04-01T11:22:16.594+0800	[31mERROR[0m	api</v1/cs/configs>,method:<GET>, params:<{"dataId":"goods-srv.json","group":"dev","tenant":"142afe88-c70c-4549-b304-9e9bce568423"}>, call domain error:<[404] config data not exist
+> , result:<config data not exist
+>
+2025-04-01T11:22:16.596+0800	[34mINFO[0m	get config from server error:[404] config data not exist
+ 
+2025-04-01T11:33:07.709+0800	[31mERROR[0m	api</v1/cs/configs>,method:<GET>, params:<{"dataId":"userop_srv.json","group":"dev","tenant":"b6b0dce6-cd79-4ed0-86f2-720601a06f12"}>, call domain error:<Get "http://192.168.26.2:8849/nacos/v1/cs/configs?dataId=userop_srv.json&group=dev&tenant=b6b0dce6-cd79-4ed0-86f2-720601a06f12": dial tcp 192.168.26.2:8849: connectex: No connection could be made because the target machine actively refused it.> , result:<>
+2025-04-01T11:33:09.763+0800	[31mERROR[0m	api</v1/cs/configs>,method:<GET>, params:<{"dataId":"userop_srv.json","group":"dev","tenant":"b6b0dce6-cd79-4ed0-86f2-720601a06f12"}>, call domain error:<Get "http://192.168.26.2:8849/nacos/v1/cs/configs?dataId=userop_srv.json&group=dev&tenant=b6b0dce6-cd79-4ed0-86f2-720601a06f12": dial tcp 192.168.26.2:8849: connectex: No connection could be made because the target machine actively refused it.> , result:<>
+2025-04-01T11:33:11.819+0800	[31mERROR[0m	api</v1/cs/configs>,method:<GET>, params:<{"dataId":"userop_srv.json","group":"dev","tenant":"b6b0dce6-cd79-4ed0-86f2-720601a06f12"}>, call domain error:<Get "http://192.168.26.2:8849/nacos/v1/cs/configs?dataId=userop_srv.json&group=dev&tenant=b6b0dce6-cd79-4ed0-86f2-720601a06f12": dial tcp 192.168.26.2:8849: connectex: No connection could be made because the target machine actively refused it.> , result:<>
+2025-04-01T11:33:11.819+0800	[34mINFO[0m	get config from server error:Get "http://192.168.26.2:8849/nacos/v1/cs/configs?dataId=userop_srv.json&group=dev&tenant=b6b0dce6-cd79-4ed0-86f2-720601a06f12": dial tcp 192.168.26.2:8849: connectex: No connection could be made because the target machine actively refused it. 
+2025-04-01T11:33:11.819+0800	[31mERROR[0m	get config from cache  error:failed to read config cache file:tmp/nacos/cache\config\userop_srv.json@@dev@@b6b0dce6-cd79-4ed0-86f2-720601a06f12,err:open tmp/nacos/cache\config\userop_srv.json@@dev@@b6b0dce6-cd79-4ed0-86f2-720601a06f12: The system cannot find the file specified.  

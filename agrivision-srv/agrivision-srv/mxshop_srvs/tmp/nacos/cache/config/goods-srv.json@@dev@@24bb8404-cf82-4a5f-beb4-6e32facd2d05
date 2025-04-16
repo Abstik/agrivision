@@ -1,0 +1,16 @@
+{
+    "name": "goods-srv",
+    "host": "192.168.26.1",
+    "tags":["mxshop", "imooc", "goods", "srv"],
+    "mysql": {
+        "host": "192.168.26.1",
+        "port": 3306,
+        "user": "my_user",
+        "password": "325523",
+        "db": "mxshop_user_srv"
+    },
+    "consul": {
+        "host": "192.168.26.2",
+        "port": 8500
+    }
+}
