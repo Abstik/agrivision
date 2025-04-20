@@ -223,24 +223,24 @@ message GoodsFilterRequest  {
 
 message GoodsInfoResponse {
     int32 id = 1;
-    int32 categoryId = 2;
-    string name = 3;
-    string goodsSn = 4;
-    int32 clickNum = 5;
-    int32 soldNum = 6;
-    int32 favNum = 7;
-    float marketPrice = 9;
-    float shopPrice = 10;
-    string goodsBrief = 11;
-    string goodsDesc = 12;
-    bool shipFree = 13;
-    repeated string images = 14;
-    repeated string descImages = 15;
-    string goodsFrontImage = 16;
-    bool isNew = 17;
-    bool isHot = 18;
-    bool onSale = 19;
-    int64 addTime = 20;
+    int32 categoryId = 2; // 分类id
+    string name = 3; // 商品名称
+    string goodsSn = 4; // 商品编号
+    int32 clickNum = 5; // 点击次数
+    int32 soldNum = 6; // 销售数量
+    int32 favNum = 7; // 收藏次数
+    float marketPrice = 9; // 市场价
+    float shopPrice = 10; // 本店价
+    string goodsBrief = 11; // 商品简单描述
+    string goodsDesc = 12; // 商品描述
+    bool shipFree = 13; // 是否包邮
+    repeated string images = 14; // 商品轮播图
+    repeated string descImages = 15; // 商品详情图
+    string goodsFrontImage = 16; // 商品封面图
+    bool isNew = 17; // 是否新品
+    bool isHot = 18; // 是否热销
+    bool onSale = 19; // 是否在售
+    int64 addTime = 20; // 添加时间
     CategoryBriefInfoResponse category = 21;
     BrandInfoResponse brand = 22;
 }

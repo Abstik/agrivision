@@ -28,7 +28,7 @@ import (
 
 func main() {
 	IP := flag.String("ip", "0.0.0.0", "ip地址")
-	Port := flag.Int("port", 0, "端口号")
+	Port := flag.Int("port", 50053, "端口号")
 
 	//初始化
 	initialize.InitLogger()
@@ -70,12 +70,13 @@ func main() {
 	}
 	zap.S().Debugf("启动服务器, 端口： %d", *Port)
 
-	//监听库存归还topic
+	// 创建一个消费者
 	c, _ := rocketmq.NewPushConsumer(
-		consumer.WithNameServer([]string{"192.168.0.104:9876"}),
+		consumer.WithNameServer([]string{"192.168.26.2:9876"}),
 		consumer.WithGroupName("mxshop-inventory"),
 	)
 
+	// 订阅了名为 "order_reback" 的主题，使用了默认的消息选择器，指定了 handler.AutoReback 作为消息处理函数
 	if err := c.Subscribe("order_reback", consumer.MessageSelector{}, handler.AutoReback); err != nil {
 		fmt.Println("读取消息失败")
 	}
@@ -86,7 +87,7 @@ func main() {
 	quit := make(chan os.Signal)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
-	_ = c.Shutdown()
+	_ = c.Shutdown() //关闭消费者
 	if err = registerClient.DeRegister(serviceId); err != nil {
 		zap.S().Info("注销失败:", err.Error())
 	} else {

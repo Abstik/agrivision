@@ -31,7 +31,7 @@ import (
 // 订单微服务
 func main() {
 	IP := flag.String("ip", "0.0.0.0", "ip地址")
-	Port := flag.Int("port", 0, "端口号")
+	Port := flag.Int("port", 50054, "端口号")
 
 	//初始化
 	initialize.InitLogger()
@@ -48,7 +48,7 @@ func main() {
 
 	zap.S().Info("port: ", *Port)
 
-	//初始化jaeger
+	// 初始化jaeger
 	cfg := jaegercfg.Configuration{
 		Sampler: &jaegercfg.SamplerConfig{
 			Type:  jaeger.SamplerTypeConst,
@@ -73,10 +73,10 @@ func main() {
 	if err != nil {
 		panic("failed to listen:" + err.Error())
 	}
-	//注册服务健康检查
+	// 注册服务健康检查
 	grpc_health_v1.RegisterHealthServer(server, health.NewServer())
 
-	//启动服务
+	// 启动服务
 	go func() {
 		err = server.Serve(lis)
 		if err != nil {
@@ -84,7 +84,7 @@ func main() {
 		}
 	}()
 
-	//服务注册
+	// 服务注册
 	registerClient := consul.NewRegistryClient(global.ServerConfig.ConsulInfo.Host, global.ServerConfig.ConsulInfo.Port)
 	serviceId := fmt.Sprintf("%s", uuid.NewV4())
 	err = registerClient.Register(global.ServerConfig.Host, *Port, global.ServerConfig.Name, global.ServerConfig.Tags, serviceId)
@@ -93,23 +93,24 @@ func main() {
 	}
 	zap.S().Debugf("启动服务器, 端口： %d", *Port)
 
-	//监听订单超时topic
+	// 创建一个RocketMQ消费者，处理订单超时的消息
 	c, _ := rocketmq.NewPushConsumer(
-		consumer.WithNameServer([]string{"192.168.0.104:9876"}),
+		consumer.WithNameServer([]string{"192.168.26.2:9876"}),
 		consumer.WithGroupName("mxshop-order"),
 	)
 
+	// 订阅了名为 "order_timeout" 的主题，使用了默认的消息选择器，指定了 handler.OrderTimeout 作为消息处理函数，
 	if err := c.Subscribe("order_timeout", consumer.MessageSelector{}, handler.OrderTimeout); err != nil {
 		fmt.Println("读取消息失败")
 	}
 	_ = c.Start()
-	//不能让主goroutine退出
+	// 不能让主goroutine退出
 
-	//接收终止信号
+	// 接收终止信号
 	quit := make(chan os.Signal)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
-	_ = c.Shutdown()
+	_ = c.Shutdown() // 关闭RocketMQ消费者
 	_ = closer.Close()
 	if err = registerClient.DeRegister(serviceId); err != nil {
 		zap.S().Info("注销失败:", err.Error())

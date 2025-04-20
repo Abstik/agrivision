@@ -32,5 +32,4 @@ func main() {
 	if err = p.Shutdown(); err != nil {
 		panic("关闭producer失败")
 	}
-
 }

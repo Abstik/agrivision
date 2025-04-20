@@ -13,18 +13,18 @@ import (
 // 定义一个本地事务监听器
 type OrderListener struct{}
 
-// 当消息发送成功后，将调用此方法执行本地事务。
+// 当事务消息发送成功后，将调用此方法执行本地事务。
 func (o *OrderListener) ExecuteLocalTransaction(msg *primitive.Message) primitive.LocalTransactionState {
 	fmt.Println("开始执行本地逻辑")
 	time.Sleep(time.Second * 3)
-	// 本地执行逻辑无缘无故失败：代码异常、宕机等
+	// 模拟本地执行逻辑无缘无故失败：代码异常、宕机等
 	fmt.Println("执行本地逻辑失败")
 
 	// 最后返回的是 primitive.UnknowState
-	// 意思是“我不知道事务是否成功”，RocketMQ 收到这个状态后会等待一段时间后主动回查事务状态。
+	// 意思是“我不知道事务是否成功”，RocketMQ 收到这个状态后会等待一段时间后主动回查事务状态，调用消息回查方法CheckLocalTransaction
 	return primitive.UnknowState
 
-	// Commit和Rollback都不会触发消息回查
+	// CommitMessageState和RollbackMessageState都不会触发消息回查
 }
 
 // 消息回查方法
@@ -39,6 +39,7 @@ func (o *OrderListener) CheckLocalTransaction(msg *primitive.MessageExt) primiti
 }
 
 func main() {
+	// 创建事务生产者并绑定 OrderListener，指定 RocketMQ 的 NameServer 地
 	p, err := rocketmq.NewTransactionProducer(
 		&OrderListener{},
 		producer.WithNameServer([]string{"192.168.26.2:9876"}),
@@ -51,6 +52,8 @@ func main() {
 		panic("启动producer失败")
 	}
 
+	// 创建一条消息，发送事务消息
+	// SendMessageInTransaction 成功后，会自动调用 ExecuteLocalTransaction
 	res, err := p.SendMessageInTransaction(context.Background(), primitive.NewMessage("TransTopic", []byte("this is transaction message2")))
 	if err != nil {
 		fmt.Printf("发送失败: %s\n", err)
@@ -58,7 +61,9 @@ func main() {
 		fmt.Printf("发送成功: %s\n", res.String())
 	}
 
+	// 因为 RocketMQ 的消息回查是异步的，为了能模拟消息回查，要让主线程“活着”
 	time.Sleep(time.Hour)
+
 	if err = p.Shutdown(); err != nil {
 		panic("关闭producer失败")
 	}
