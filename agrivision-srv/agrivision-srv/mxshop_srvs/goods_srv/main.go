@@ -32,7 +32,7 @@ func main() {
 	initialize.InitLogger() // 日志
 	initialize.InitConfig() // 配置
 	initialize.InitDB()     // 数据库
-	initialize.InitEs()     // Elasticsearch连接
+	//initialize.InitEs()     // Elasticsearch连接
 	zap.S().Info(global.ServerConfig)
 
 	flag.Parse()

@@ -203,7 +203,7 @@ func (*OrderServer) CreateOrder(ctx context.Context, req *proto.OrderRequest) (*
 	// 初始化订单事务监听器
 	orderListener := OrderListener{Ctx: ctx}
 
-	// 创建事务消息
+	// 创建事务消息生产者
 	p, err := rocketmq.NewTransactionProducer(
 		&orderListener,
 		producer.WithNameServer([]string{"192.168.26.2:9876"}),
@@ -282,15 +282,17 @@ func (o *OrderListener) ExecuteLocalTransaction(msg *primitive.Message) primitiv
 	var orderInfo model.OrderInfo
 	// 将订单信息序列化到结构体中
 	_ = json.Unmarshal(msg.Body, &orderInfo)
+
+	// 获取父级span
 	parentSpan := opentracing.SpanFromContext(o.Ctx)
 
 	var goodsIds []int32                  // 购物车中选中的商品id集合（为了通过id集合获取商品信息）
 	var shopCarts []model.ShoppingCart    // 购物车中该用户选中的商品集合
 	goodsNumsMap := make(map[int32]int32) // 购物车种该用过户选中的商品id和商品数量
 
-	shopCartSpan := opentracing.GlobalTracer().StartSpan("select_shopcart", opentracing.ChildOf(parentSpan.Context()))
-
 	// 1.去购物车表中查找，该用户选中的商品集合
+	// 配置子级span
+	shopCartSpan := opentracing.GlobalTracer().StartSpan("select_shopcart", opentracing.ChildOf(parentSpan.Context()))
 	if result := global.DB.Where(&model.ShoppingCart{User: orderInfo.User, Checked: true}).Find(&shopCarts); result.RowsAffected == 0 {
 		// 如果没有选中结算的商品，则返回错误信息
 		o.Code = codes.InvalidArgument
@@ -298,7 +300,7 @@ func (o *OrderListener) ExecuteLocalTransaction(msg *primitive.Message) primitiv
 		// 这时本地事务出错，但还没有进行库存扣减，所以不需要调库存归还的消息，所以回滚消息
 		return primitive.RollbackMessageState
 	}
-
+	// 结束子级span
 	shopCartSpan.Finish()
 
 	// 2.封装商品id集合，和 商品id:商品数量 的map
@@ -307,9 +309,9 @@ func (o *OrderListener) ExecuteLocalTransaction(msg *primitive.Message) primitiv
 		goodsNumsMap[shopCart.Goods] = shopCart.Nums
 	}
 
-	queryGoodsSpan := opentracing.GlobalTracer().StartSpan("query_goods", opentracing.ChildOf(parentSpan.Context()))
-
 	// 3.调用商品微服务，批量获取商品信息（根据商品id集合）
+	// 配置子级span
+	queryGoodsSpan := opentracing.GlobalTracer().StartSpan("query_goods", opentracing.ChildOf(parentSpan.Context()))
 	goods, err := global.GoodsSrvClient.BatchGetGoods(context.Background(), &proto.BatchGoodsIdInfo{Id: goodsIds})
 	if err != nil {
 		o.Code = codes.Internal
@@ -317,7 +319,7 @@ func (o *OrderListener) ExecuteLocalTransaction(msg *primitive.Message) primitiv
 		// 这时本地事务出错，但还没有进行库存扣减，所以不需要调库存归还的消息，所以回滚消息
 		return primitive.RollbackMessageState
 	}
-
+	// 结束子级span
 	queryGoodsSpan.Finish()
 
 	var orderAmount float32                // 订单总金额
@@ -345,9 +347,9 @@ func (o *OrderListener) ExecuteLocalTransaction(msg *primitive.Message) primitiv
 		})
 	}
 
-	queryInvSpan := opentracing.GlobalTracer().StartSpan("query_inv", opentracing.ChildOf(parentSpan.Context()))
-
 	// 5.调用库存服务，扣减库存（根据订单号和商品数量详情集合）
+	// 配置子级span
+	queryInvSpan := opentracing.GlobalTracer().StartSpan("query_inv", opentracing.ChildOf(parentSpan.Context()))
 	if _, err = global.InventorySrvClient.Sell(context.Background(), &proto.SellInfo{OrderSn: orderInfo.OrderSn, GoodsInfo: goodsInvInfo}); err != nil {
 		// 对错误进行判断处理
 		st, _ := status.FromError(err)
@@ -362,15 +364,17 @@ func (o *OrderListener) ExecuteLocalTransaction(msg *primitive.Message) primitiv
 
 		// TODO如果是网络问题（实际调用成功，但是因为网络问题返回失败）
 	}
+	// 结束子级span
+	queryInvSpan.Finish()
 
 	// 运行到这里，库存已经扣减成功。这里是分界线，分界线前执行失败则回滚事务消息，分界线后执行失败则提交事务消息
-
-	queryInvSpan.Finish()
 
 	// 6.向订单表中插入订单
 	// 开启数据库事务
 	tx := global.DB.Begin()
 	orderInfo.OrderMount = orderAmount
+
+	// 配置子级span
 	saveOrderSpan := opentracing.GlobalTracer().StartSpan("save_order", opentracing.ChildOf(parentSpan.Context()))
 	if result := tx.Save(&orderInfo); result.RowsAffected == 0 {
 		// 数据库事务回滚
@@ -380,7 +384,7 @@ func (o *OrderListener) ExecuteLocalTransaction(msg *primitive.Message) primitiv
 		// 提交消息，进行库存归还
 		return primitive.CommitMessageState
 	}
-
+	// 结束子级span
 	saveOrderSpan.Finish()
 
 	o.OrderAmount = orderAmount
@@ -391,9 +395,9 @@ func (o *OrderListener) ExecuteLocalTransaction(msg *primitive.Message) primitiv
 		orderGood.Order = orderInfo.ID
 	}
 
-	saveOrderGoodsSpan := opentracing.GlobalTracer().StartSpan("save_order_goods", opentracing.ChildOf(parentSpan.Context()))
-
 	// 8.向订单商品表中批量插入订单商品集合
+	// 配置子级span
+	saveOrderGoodsSpan := opentracing.GlobalTracer().StartSpan("save_order_goods", opentracing.ChildOf(parentSpan.Context()))
 	if result := tx.CreateInBatches(orderGoods, 100); result.RowsAffected == 0 {
 		tx.Rollback() // 回滚事务
 		o.Code = codes.Internal
@@ -401,10 +405,11 @@ func (o *OrderListener) ExecuteLocalTransaction(msg *primitive.Message) primitiv
 		// 提交消息，进行库存归还
 		return primitive.CommitMessageState
 	}
-
+	// 结束子级span
 	saveOrderGoodsSpan.Finish()
 
 	// 9.删除购物车中选中的商品
+	// 配置子级span
 	deleteShopCartSpan := opentracing.GlobalTracer().StartSpan("delete_shopcart", opentracing.ChildOf(parentSpan.Context()))
 	if result := tx.Where(&model.ShoppingCart{User: orderInfo.User, Checked: true}).Delete(&model.ShoppingCart{}); result.RowsAffected == 0 {
 		tx.Rollback() // 回滚事务
@@ -413,6 +418,7 @@ func (o *OrderListener) ExecuteLocalTransaction(msg *primitive.Message) primitiv
 		// 提交消息，进行库存归还
 		return primitive.CommitMessageState
 	}
+	// 结束子级span
 	deleteShopCartSpan.Finish()
 
 	// 10.发送延时消息
@@ -488,7 +494,7 @@ func OrderTimeout(ctx context.Context, msgs ...*primitive.MessageExt) (consumer.
 			// 修改订单的状态为交易结束
 			order.Status = "TRADE_CLOSED"
 
-			// 更新订单表中的订单状态
+			// 更新订单表中此订单的订单状态
 			tx.Save(&order)
 
 			// 创建一个生产者

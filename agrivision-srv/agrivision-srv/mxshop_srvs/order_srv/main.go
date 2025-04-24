@@ -33,7 +33,7 @@ func main() {
 	IP := flag.String("ip", "0.0.0.0", "ip地址")
 	Port := flag.Int("port", 50054, "端口号")
 
-	//初始化
+	// 初始化
 	initialize.InitLogger()
 	initialize.InitConfig()
 	initialize.InitDB()
@@ -48,7 +48,7 @@ func main() {
 
 	zap.S().Info("port: ", *Port)
 
-	// 初始化jaeger
+	// 初始化jaeger，配置链路追踪
 	cfg := jaegercfg.Configuration{
 		Sampler: &jaegercfg.SamplerConfig{
 			Type:  jaeger.SamplerTypeConst,
@@ -56,7 +56,7 @@ func main() {
 		},
 		Reporter: &jaegercfg.ReporterConfig{
 			LogSpans:           true,
-			LocalAgentHostPort: "192.168.0.104:6831",
+			LocalAgentHostPort: "192.168.26.2:6831",
 		},
 		ServiceName: "mxshop",
 	}
@@ -65,7 +65,11 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
+
+	// 设置全局的tracer
 	opentracing.SetGlobalTracer(tracer)
+
+	// 注册拦截器(otgrpc）
 	server := grpc.NewServer(grpc.UnaryInterceptor(otgrpc.OpenTracingServerInterceptor(tracer)))
 
 	proto.RegisterOrderServer(server, &handler.OrderServer{})
@@ -110,8 +114,8 @@ func main() {
 	quit := make(chan os.Signal)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
-	_ = c.Shutdown() // 关闭RocketMQ消费者
-	_ = closer.Close()
+	_ = c.Shutdown()   // 关闭RocketMQ消费者
+	_ = closer.Close() // 关闭Jaeger链路追踪
 	if err = registerClient.DeRegister(serviceId); err != nil {
 		zap.S().Info("注销失败:", err.Error())
 	} else {

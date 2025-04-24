@@ -33,6 +33,7 @@ func OpenTracingServerInterceptor(tracer opentracing.Tracer, optFuncs ...Option)
 		info *grpc.UnaryServerInfo,
 		handler grpc.UnaryHandler,
 	) (resp interface{}, err error) {
+		// 如果不是健康检查请求，则只执行if中的逻辑
 		if info.FullMethod != "/grpc.health.v1.Health/Check" {
 			spanContext, err := extractSpanContext(ctx, tracer)
 			if err != nil && err != opentracing.ErrSpanContextNotFound {

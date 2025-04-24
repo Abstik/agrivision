@@ -249,7 +249,7 @@ func (*InventoryServer) CancelSell(ctx context.Context, req *proto.SellInfo) (*e
 	return &emptypb.Empty{}, nil
 }
 
-// 自动库存归还
+// 库存归还
 // 返回consumer.ConsumeSuccess表示此消息已经处理完毕，无需重复消费
 func AutoReback(ctx context.Context, msgs ...*primitive.MessageExt) (consumer.ConsumeResult, error) {
 	type OrderInfo struct {
@@ -291,6 +291,7 @@ func AutoReback(ctx context.Context, msgs ...*primitive.MessageExt) (consumer.Co
 			tx.Rollback()
 			return consumer.ConsumeRetryLater, nil
 		}
+
 		tx.Commit()
 		return consumer.ConsumeSuccess, nil
 	}
