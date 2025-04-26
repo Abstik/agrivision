@@ -2,10 +2,8 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
-	"github.com/olivere/elastic/v7"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -53,45 +51,15 @@ func ModelToResponse(goods model.Goods) proto.GoodsInfoResponse {
 
 // 指定条件查询商品列表
 func (s *GoodsServer) GoodsList(ctx context.Context, req *proto.GoodsFilterRequest) (*proto.GoodsListResponse, error) {
-	//使用es的目的是搜索出商品的id来，通过id拿到具体的字段信息是通过mysql来完成
-	//我们使用es是用来做搜索的， 是否应该将所有的mysql字段全部在es中保存一份
-	//es用来做搜索，这个时候我们一般只把搜索和过滤的字段信息保存到es中
-	//es可以用来当做mysql使用， 但是实际上mysql和es之间是互补的关系， 一般mysql用来做存储使用，es用来做搜索使用
-	//es想要提高性能， 就要将es的内存设置的够大， 1k 2k
-
-	//关键词搜索、查询新品、查询热门商品、通过价格区间筛选， 通过商品分类筛选
+	// 响应结构体
 	goodsListResponse := &proto.GoodsListResponse{}
-
-	//match bool 复合查询
-	q := elastic.NewBoolQuery()
-	localDB := global.DB.Model(model.Goods{})
-	if req.KeyWords != "" {
-		q = q.Must(elastic.NewMultiMatchQuery(req.KeyWords, "name", "goods_brief"))
-	}
-	if req.IsHot {
-		localDB = localDB.Where(model.Goods{IsHot: true})
-		q = q.Filter(elastic.NewTermQuery("is_hot", req.IsHot))
-	}
-	if req.IsNew {
-		q = q.Filter(elastic.NewTermQuery("is_new", req.IsNew))
-	}
-
-	if req.PriceMin > 0 {
-		q = q.Filter(elastic.NewRangeQuery("shop_price").Gte(req.PriceMin))
-	}
-	if req.PriceMax > 0 {
-		q = q.Filter(elastic.NewRangeQuery("shop_price").Lte(req.PriceMax))
-	}
-
-	if req.Brand > 0 {
-		q = q.Filter(elastic.NewTermQuery("brands_id", req.Brand))
-	}
-
+	// 查询的sql语句
 	var subQuery string
-	categoryIds := make([]interface{}, 0) // 创建id切片，用来存储查询到的id集合
-	if req.TopCategory > 0 {              // 根据最高级分类id
-		// 根据最高级分类id TopCategory 查询此分类下的所有三级分类的id
+	// 创建id切片，用来存储查询到的三级分类id集合
+	categoryIds := make([]interface{}, 0)
 
+	// 1.根据最高级分类id TopCategory 查询此分类下的所有三级分类的id
+	if req.TopCategory > 0 {
 		var category model.Category
 		// 根据TopCategory查询指定的最高级分类（包含level）
 		if result := global.DB.First(&category, req.TopCategory); result.RowsAffected == 0 {
@@ -119,38 +87,34 @@ func (s *GoodsServer) GoodsList(ctx context.Context, req *proto.GoodsFilterReque
 		for _, re := range results {
 			categoryIds = append(categoryIds, re.ID)
 		}
-
-		//生成terms查询
-		q = q.Filter(elastic.NewTermsQuery("category_id", categoryIds...))
 	}
 
-	// 分页查询
+	// 2.分页查询，根据三级分类id集合查询商品列表
 	if req.Pages == 0 {
 		req.Pages = 1
 	}
-
 	switch {
 	case req.PagePerNums > 100:
 		req.PagePerNums = 100
 	case req.PagePerNums <= 0:
 		req.PagePerNums = 10
 	}
-	result, err := global.EsClient.Search().Index(model.EsGoods{}.GetIndexName()).Query(q).From(int(req.Pages)).Size(int(req.PagePerNums)).Do(context.Background())
-	if err != nil {
-		return nil, err
+
+	// 构建查询
+	db := global.DB.Model(&model.Goods{})
+	if len(categoryIds) > 0 {
+		db = db.Where("category_id IN ?", categoryIds)
 	}
 
-	goodsIds := make([]int32, 0)
-	goodsListResponse.Total = int32(result.Hits.TotalHits.Value)
-	for _, value := range result.Hits.Hits {
-		goods := model.EsGoods{}
-		_ = json.Unmarshal(value.Source, &goods)
-		goodsIds = append(goodsIds, goods.ID)
-	}
+	var total int64
+	db.Count(&total)
+	goodsListResponse.Total = int32(total)
 
-	//查询id在某个数组中的值
 	var goods []model.Goods
-	re := localDB.Preload("Category").Preload("Brands").Find(&goods, goodsIds)
+	re := db.Preload("Category").Preload("Brands").
+		Offset(int((req.Pages - 1) * req.PagePerNums)).
+		Limit(int(req.PagePerNums)).
+		Find(&goods)
 	if re.Error != nil {
 		return nil, re.Error
 	}
@@ -201,9 +165,7 @@ func (s *GoodsServer) CreateGoods(ctx context.Context, req *proto.CreateGoodsInf
 	if result := global.DB.First(&brand, req.BrandId); result.RowsAffected == 0 {
 		return nil, status.Errorf(codes.InvalidArgument, "品牌不存在")
 	}
-	//先检查redis中是否有这个token
-	//防止同一个token的数据重复插入到数据库中，如果redis中没有这个token则放入redis
-	//这里没有看到图片文件是如何上传， 在微服务中 普通的文件上传已经不再使用
+
 	goods := model.Goods{
 		Brands:          brand,
 		BrandsID:        brand.ID,

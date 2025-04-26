@@ -1,14 +1,5 @@
 package model
 
-import (
-	"context"
-	"strconv"
-
-	"gorm.io/gorm"
-
-	"mxshop_srvs/goods_srv/global"
-)
-
 // 商品表（品牌和分类）相关
 
 // 类别（分类）
@@ -90,63 +81,4 @@ type Goods struct {
 	Images          GormList `gorm:"type:varchar(1000);not null"` // 商品图片（多张）
 	DescImages      GormList `gorm:"type:varchar(1000);not null"` // 商品详情页图片（多张）
 	GoodsFrontImage string   `gorm:"type:varchar(200);not null"`  // 商品封面图（一张）
-}
-
-func (g *Goods) AfterCreate(tx *gorm.DB) (err error) {
-	esModel := EsGoods{
-		ID:          g.ID,
-		CategoryID:  g.CategoryID,
-		BrandsID:    g.BrandsID,
-		OnSale:      g.OnSale,
-		ShipFree:    g.ShipFree,
-		IsNew:       g.IsNew,
-		IsHot:       g.IsHot,
-		Name:        g.Name,
-		ClickNum:    g.ClickNum,
-		SoldNum:     g.SoldNum,
-		FavNum:      g.FavNum,
-		MarketPrice: g.MarketPrice,
-		GoodsBrief:  g.GoodsBrief,
-		ShopPrice:   g.ShopPrice,
-	}
-
-	_, err = global.EsClient.Index().Index(esModel.GetIndexName()).BodyJson(esModel).Id(strconv.Itoa(int(g.ID))).Do(context.Background())
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-func (g *Goods) AfterUpdate(tx *gorm.DB) (err error) {
-	esModel := EsGoods{
-		ID:          g.ID,
-		CategoryID:  g.CategoryID,
-		BrandsID:    g.BrandsID,
-		OnSale:      g.OnSale,
-		ShipFree:    g.ShipFree,
-		IsNew:       g.IsNew,
-		IsHot:       g.IsHot,
-		Name:        g.Name,
-		ClickNum:    g.ClickNum,
-		SoldNum:     g.SoldNum,
-		FavNum:      g.FavNum,
-		MarketPrice: g.MarketPrice,
-		GoodsBrief:  g.GoodsBrief,
-		ShopPrice:   g.ShopPrice,
-	}
-
-	_, err = global.EsClient.Update().Index(esModel.GetIndexName()).
-		Doc(esModel).Id(strconv.Itoa(int(g.ID))).Do(context.Background())
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-func (g *Goods) AfterDelete(tx *gorm.DB) (err error) {
-	_, err = global.EsClient.Delete().Index(EsGoods{}.GetIndexName()).Id(strconv.Itoa(int(g.ID))).Do(context.Background())
-	if err != nil {
-		return err
-	}
-	return nil
 }

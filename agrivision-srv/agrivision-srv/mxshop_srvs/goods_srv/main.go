@@ -32,7 +32,6 @@ func main() {
 	initialize.InitLogger() // 日志
 	initialize.InitConfig() // 配置
 	initialize.InitDB()     // 数据库
-	//initialize.InitEs()     // Elasticsearch连接
 	zap.S().Info(global.ServerConfig)
 
 	flag.Parse()
@@ -97,7 +96,7 @@ func main() {
 		}
 	}()
 
-	//接收终止信号
+	// 接收终止信号
 	quit := make(chan os.Signal)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
