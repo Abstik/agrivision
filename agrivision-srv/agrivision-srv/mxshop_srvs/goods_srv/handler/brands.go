@@ -17,9 +17,8 @@ import (
 // 分页批量查询品牌
 func (s *GoodsServer) BrandList(ctx context.Context, req *proto.BrandFilterRequest) (*proto.BrandListResponse, error) {
 	brandListResponse := proto.BrandListResponse{}
-
-	// 分页查询品牌
 	var brands []model.Brands
+
 	// brands中封装了所有品牌信息
 	result := global.DB.Scopes(Paginate(int(req.Pages), int(req.PagePerNums))).Find(&brands)
 	if result.Error != nil {

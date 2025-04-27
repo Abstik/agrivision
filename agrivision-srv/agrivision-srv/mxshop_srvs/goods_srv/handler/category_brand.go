@@ -29,7 +29,7 @@ func (s *GoodsServer) CategoryBrandList(ctx context.Context, req *proto.Category
 	// 分页查询品牌和分类，封装到categoryBrands中（预加载分类表和品牌表，去查询分类和品牌的详细信息）
 	global.DB.Preload("Category").Preload("Brands").Scopes(Paginate(int(req.Pages), int(req.PagePerNums))).Find(&categoryBrands)
 
-	var categoryResponses []*proto.CategoryBrandResponse // proto.CategoryBrandListResponse中的嵌套内容
+	var categoryResponses []*proto.CategoryBrandResponse
 	for _, categoryBrand := range categoryBrands {
 		categoryResponses = append(categoryResponses, &proto.CategoryBrandResponse{
 			Category: &proto.CategoryInfoResponse{
@@ -111,7 +111,6 @@ func (s *GoodsServer) DeleteCategoryBrand(ctx context.Context, req *proto.Catego
 
 func (s *GoodsServer) UpdateCategoryBrand(ctx context.Context, req *proto.CategoryBrandRequest) (*emptypb.Empty, error) {
 	var categoryBrand model.GoodsCategoryBrand
-
 	if result := global.DB.First(&categoryBrand, req.Id); result.RowsAffected == 0 {
 		return nil, status.Errorf(codes.InvalidArgument, "品牌分类不存在")
 	}

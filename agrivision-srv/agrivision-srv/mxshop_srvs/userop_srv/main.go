@@ -51,7 +51,7 @@ func main() {
 	//注册服务健康检查
 	grpc_health_v1.RegisterHealthServer(server, health.NewServer())
 
-	//启动服务
+	//  启动服务
 	go func() {
 		err = server.Serve(lis)
 		if err != nil {

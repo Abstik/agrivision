@@ -15,13 +15,6 @@ type BaseModel struct {
 	IsDeleted bool
 }
 
-/*
-1. 密文 2. 密文不可反解
- 1. 对称加密
- 2. 非对称加密
- 3. md5 信息摘要算法
-    密码如果不可以反解，用户找回密码
-*/
 type User struct { // 数据库层面entity
 	BaseModel
 	Mobile   string     `gorm:"index:idx_mobile;unique;type:varchar(11);not null"`

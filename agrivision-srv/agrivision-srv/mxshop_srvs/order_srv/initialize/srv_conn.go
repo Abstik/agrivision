@@ -3,7 +3,7 @@ package initialize
 import (
 	"fmt"
 
-	_ "github.com/mbobakov/grpc-consul-resolver" // It's important
+	_ "github.com/mbobakov/grpc-consul-resolver"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
 

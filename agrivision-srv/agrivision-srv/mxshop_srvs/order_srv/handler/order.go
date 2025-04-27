@@ -88,7 +88,7 @@ func (*OrderServer) CreateCartItem(ctx context.Context, req *proto.CartItemReque
 	return &proto.ShopCartInfoResponse{Id: shopCart.ID}, nil
 }
 
-// 修改购物车记录
+// 更新购物车记录
 func (*OrderServer) UpdateCartItem(ctx context.Context, req *proto.CartItemRequest) (*emptypb.Empty, error) {
 	// 更新购物车记录，更新数量和选中状态
 	var shopCart model.ShoppingCart

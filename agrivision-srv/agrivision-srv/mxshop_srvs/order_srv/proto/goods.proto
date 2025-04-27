@@ -178,19 +178,19 @@ message GoodInfoRequest {
 message CreateGoodsInfo {
     int32 id = 1;
     string name = 2;
-    string goodsSn = 3;
-    int32 stocks = 7; //库存，
-    float marketPrice = 8;
-    float shopPrice = 9;
-    string goodsBrief = 10;
+    string goodsSn = 3; // 商品编号（与商家仓库内商品对应）
+    int32 stocks = 7; // 库存，
+    float marketPrice = 8; // 市场价（平时价）
+    float shopPrice = 9; // 销售价（活动价）
+    string goodsBrief = 10; // 商品简介
     string goodsDesc = 11;
-    bool shipFree = 12;
-    repeated string images = 13;
-    repeated string descImages = 14;
-    string goodsFrontImage = 15;
-    bool isNew = 16;
-    bool isHot = 17;
-    bool onSale = 18;
+    bool shipFree = 12; // 是否包邮
+    repeated string images = 13; // 商品图片（多张）
+    repeated string descImages = 14; // 商品详情页图片（多张）
+    string goodsFrontImage = 15; // 商品封面图（一张）
+    bool isNew = 16; // 是否新品
+    bool isHot = 17; // 是否热卖
+    bool onSale = 18; // 是否上架
     int32 categoryId = 19;
     int32 brandId = 20;
 }

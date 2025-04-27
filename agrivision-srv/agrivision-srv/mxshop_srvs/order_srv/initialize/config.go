@@ -19,10 +19,12 @@ func GetEnvInfo(env string) bool {
 	//刚才设置的环境变量 想要生效 我们必须得重启goland
 }
 
+// 从nacos中读取全部配置，并将配置信息保存到全局变量中
 func InitConfig() {
-	//从配置文件中读取出对应的配置
+	// 读取环境变量，判断当前是否为debug模式
 	debug := GetEnvInfo("MXSHOP_DEBUG")
 	configFilePrefix := "config"
+	// 根据环境变量的不同，读取不同的配置文件
 	configFileName := fmt.Sprintf("order_srv/%s-pro.yaml", configFilePrefix)
 	if debug {
 		configFileName = fmt.Sprintf("order_srv/%s-debug.yaml", configFilePrefix)
@@ -40,7 +42,7 @@ func InitConfig() {
 	}
 	zap.S().Infof("配置信息: %v", global.NacosConfig)
 
-	// 从nacos中读取配置信息
+	// Nacos服务器配置（IP 和端口）
 	sc := []constant.ServerConfig{
 		{
 			IpAddr: global.NacosConfig.Host,
@@ -48,8 +50,9 @@ func InitConfig() {
 		},
 	}
 
+	// Nacos客户端配置（命名空间、超时时间、日志目录等）
 	cc := constant.ClientConfig{
-		NamespaceId:         global.NacosConfig.Namespace, // 如果需要支持多namespace，我们可以场景多个client,它们有不同的NamespaceId
+		NamespaceId:         global.NacosConfig.Namespace,
 		TimeoutMs:           5000,
 		NotLoadCacheAtStart: true,
 		LogDir:              "tmp/nacos/log",
@@ -60,24 +63,26 @@ func InitConfig() {
 	}
 
 	configClient, err := clients.CreateConfigClient(map[string]interface{}{
-		"serverConfigs": sc,
-		"clientConfig":  cc,
+		"serverConfigs": sc, // Nacos服务器地址列表
+		"clientConfig":  cc, // 客户端行为配置（超时、日志目录等）
 	})
 	if err != nil {
 		panic(err)
 	}
 
+	// 从 Nacos 服务器拉取指定配置内容
+	/*客户端向 Nacos 服务器发送 HTTP 请求获取配置。
+	Nacos 根据 DataId + Group 定位具体配置内容*/
 	content, err := configClient.GetConfig(vo.ConfigParam{
 		DataId: global.NacosConfig.DataId,
 		Group:  global.NacosConfig.Group})
-
 	if err != nil {
 		panic(err)
 	}
+
 	// 将nacos中保存的此服务的相关配置读取到global.ServerConfig中
 	err = json.Unmarshal([]byte(content), &global.ServerConfig)
 	if err != nil {
 		zap.S().Fatalf("读取nacos配置失败： %s", err.Error())
 	}
-	fmt.Println(&global.ServerConfig)
 }

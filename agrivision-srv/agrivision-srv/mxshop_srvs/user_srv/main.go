@@ -74,8 +74,8 @@ func main() {
 	serviceID := fmt.Sprintf("%s", uuid.NewV4()) // 使用uuid生成一个随机唯一id，确保每个实例不同避免相互覆盖
 	registration.ID = serviceID
 	registration.Port = *Port // 设置端口
-	registration.Tags = []string{"imooc", "bobby", "user", "srv"}
-	registration.Address = "192.168.26.1" // Consul 通过这个地址来检测 gRPC 服务是否存活
+	registration.Tags = global.ServerConfig.Tags
+	registration.Address = global.ServerConfig.Host // Consul 通过这个地址来检测 gRPC 服务是否存活
 	registration.Check = check
 
 	err = client.Agent().ServiceRegister(registration)

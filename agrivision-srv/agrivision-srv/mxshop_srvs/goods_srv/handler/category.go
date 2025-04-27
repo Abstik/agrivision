@@ -3,7 +3,6 @@ package handler
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -63,16 +62,12 @@ func (s *GoodsServer) GetSubCategory(ctx context.Context, req *proto.CategoryLis
 		ParentCategory: category.ParentCategoryID,
 	}
 
-	var subCategorys []model.Category
+	var subCategory []model.Category
 	var subCategoryResponse []*proto.CategoryInfoResponse
-	//preloads := "SubCategory"
-	//if category.Level == 1 {
-	//	preloads = "SubCategory.SubCategory"
-	//}
 
 	// 根据当前分类的id查询子分类
-	global.DB.Where(&model.Category{ParentCategoryID: req.Id}).Find(&subCategorys)
-	for _, subCategory := range subCategorys {
+	global.DB.Where(&model.Category{ParentCategoryID: req.Id}).Find(&subCategory)
+	for _, subCategory := range subCategory {
 		subCategoryResponse = append(subCategoryResponse, &proto.CategoryInfoResponse{
 			Id:             subCategory.ID,
 			Name:           subCategory.Name,
@@ -92,12 +87,16 @@ func (s *GoodsServer) CreateCategory(ctx context.Context, req *proto.CategoryInf
 	cMap["level"] = req.Level
 	cMap["is_tab"] = req.IsTab
 	if req.Level != 1 {
-		//去查询父类目是否存在
+		// 如果不是一级分类，则封装其父类别
 		cMap["parent_category_id"] = req.ParentCategory
 	}
+
+	// 创建分类
 	tx := global.DB.Model(&model.Category{}).Create(cMap)
-	fmt.Println(tx)
-	return &proto.CategoryInfoResponse{Id: int32(category.ID)}, nil
+	if tx.RowsAffected == 0 {
+		return nil, status.Errorf(codes.Internal, "创建商品分类失败")
+	}
+	return &proto.CategoryInfoResponse{Id: category.ID}, nil
 }
 
 func (s *GoodsServer) DeleteCategory(ctx context.Context, req *proto.DeleteCategoryRequest) (*emptypb.Empty, error) {
@@ -123,6 +122,7 @@ func (s *GoodsServer) UpdateCategory(ctx context.Context, req *proto.CategoryInf
 	if req.Level != 0 {
 		category.Level = req.Level
 	}
+	// TODO 没进行零值判断
 	if req.IsTab {
 		category.IsTab = req.IsTab
 	}

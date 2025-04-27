@@ -1,10 +1,10 @@
 package model
 
 import (
+	"database/sql/driver"
 	"encoding/json"
 	"time"
 
-	"database/sql/driver"
 	"gorm.io/gorm"
 )
 

@@ -21,9 +21,9 @@ service Goods{
     rpc GetGoodsDetail(GoodInfoRequest) returns(GoodsInfoResponse);
 
     /*分类相关*/
-    // 查询所有的分类
+    // 查询所有的类别
     rpc GetAllCategorysList(google.protobuf.Empty) returns(CategoryListResponse);
-    // 根据id查询分类
+    // 根据id查询当前分类及其子分类
     rpc GetSubCategory(CategoryListRequest) returns(SubCategoryListResponse);
     // 创建分类
     rpc CreateCategory(CategoryInfoRequest) returns(CategoryInfoResponse);
@@ -39,7 +39,7 @@ service Goods{
     rpc CreateBrand(BrandRequest) returns(BrandInfoResponse);
     // 删除品牌
     rpc DeleteBrand(BrandRequest) returns(google.protobuf.Empty);
-    // 修改分类
+    // 更新品牌
     rpc UpdateBrand(BrandRequest) returns(google.protobuf.Empty);
 
     /*轮播图相关*/
@@ -52,15 +52,16 @@ service Goods{
     // 修改轮播图
     rpc UpdateBanner(BannerRequest) returns(google.protobuf.Empty);
 
-    //品牌分类
-    rpc CategoryBrandList(CategoryBrandFilterRequest) returns(CategoryBrandListResponse); //获取轮播列表信息
-    // 通过分类获取此分类下的所有品牌
+    // 品牌分类
+    // 查询所有品牌和类别的关联信息
+    rpc CategoryBrandList(CategoryBrandFilterRequest) returns(CategoryBrandListResponse);
+    // 根据类别查询此类别下的所有品牌
     rpc GetCategoryBrandList(CategoryInfoRequest) returns(BrandListResponse);
-    // 新建分类
+    // 新建品牌和类别的关联
     rpc CreateCategoryBrand(CategoryBrandRequest) returns(CategoryBrandResponse); //添加banner图
-    // 通过品牌获取此品牌下的所有分类
+    // 删除品牌和类别的关联
     rpc DeleteCategoryBrand(CategoryBrandRequest) returns(google.protobuf.Empty); //删除轮播图
-    // 修改分类
+    // 更新品牌和类别的关联
     rpc UpdateCategoryBrand(CategoryBrandRequest) returns(google.protobuf.Empty); //修改轮播图
 }
 

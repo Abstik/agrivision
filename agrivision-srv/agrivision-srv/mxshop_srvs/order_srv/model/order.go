@@ -38,7 +38,6 @@ type OrderGoods struct {
 	Goods int32 `gorm:"type:int;index"` // 商品id
 
 	//把商品的信息保存下来了，字段冗余，1.为了减少跨服务查询 2.记录提交订单时的商品信息，因为商品信息之后可能更改
-	//高并发系统中我们一般都不会遵循三范式，因为如果遵循三范式，那么数据库的表会比较复杂，跨服务器查询的性能差
 	GoodsName  string `gorm:"type:varchar(100);index"`
 	GoodsImage string `gorm:"type:varchar(200)"`
 	GoodsPrice float32

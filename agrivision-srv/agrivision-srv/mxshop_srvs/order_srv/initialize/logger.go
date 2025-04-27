@@ -1,9 +1,10 @@
 package initialize
 
 import (
+	"os"
+
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
-	"os"
 )
 
 func InitLogger() {

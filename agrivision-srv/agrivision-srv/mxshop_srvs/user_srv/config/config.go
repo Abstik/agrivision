@@ -1,7 +1,9 @@
 package config
 
 type ServerConfig struct {
-	Name       string       `mapstructure:"name" json:"name"`
+	Name       string       `mapstructure:"name" json:"name"` // 服务名称
+	Host       string       `mapstructure:"host" json:"host"` // 服务地址
+	Tags       []string     `mapstructure:"tags" json:"tags"` // 服务标签
 	MysqlInfo  MysqlConfig  `mapstructure:"mysql" json:"mysql"`
 	ConsulInfo ConsulConfig `mapstructure:"consul" json:"consul"`
 }

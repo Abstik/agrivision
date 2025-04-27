@@ -12,29 +12,32 @@ import (
 	"mxshop_srvs/goods_srv/proto"
 )
 
-/*轮播图相关接口：controller,logic,dao三层合一*/
+/*轮播图相关接口：logic,dao层合一*/
 
 // 轮播图
 func (s *GoodsServer) BannerList(ctx context.Context, req *emptypb.Empty) (*proto.BannerListResponse, error) {
-	bannerListResponse := proto.BannerListResponse{}
-
+	bannerListRsp := proto.BannerListResponse{}
 	var banners []model.Banner
-	result := global.DB.Find(&banners)
-	bannerListResponse.Total = int32(result.RowsAffected)
+	var total int64
 
-	var bannerReponses []*proto.BannerResponse
+	result := global.DB.Model(&model.Banner{}).Count(&total)
+	if result.Error != nil {
+		return nil, result.Error
+	}
+
+	var bannerResponses []*proto.BannerResponse
 	for _, banner := range banners {
-		bannerReponses = append(bannerReponses, &proto.BannerResponse{
+		bannerResponses = append(bannerResponses, &proto.BannerResponse{
 			Id:    banner.ID,
 			Image: banner.Image,
 			Index: banner.Index,
 			Url:   banner.Url,
 		})
 	}
+	bannerListRsp.Data = bannerResponses
+	bannerListRsp.Total = int32(total)
 
-	bannerListResponse.Data = bannerReponses
-
-	return &bannerListResponse, nil
+	return &bannerListRsp, nil
 }
 
 func (s *GoodsServer) CreateBanner(ctx context.Context, req *proto.BannerRequest) (*proto.BannerResponse, error) {

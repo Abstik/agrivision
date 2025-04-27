@@ -1,9 +1,6 @@
 package main
 
 import (
-	"crypto/md5"
-	"encoding/hex"
-	"io"
 	"log"
 	"os"
 	"time"
@@ -15,12 +12,6 @@ import (
 
 	"mxshop_srvs/order_srv/model"
 )
-
-func genMd5(code string) string {
-	Md5 := md5.New()
-	_, _ = io.WriteString(Md5, code)
-	return hex.EncodeToString(Md5.Sum(nil))
-}
 
 // 初始化数据库，创建数据库表
 func main() {

@@ -2,20 +2,19 @@ syntax = "proto3";
 import "google/protobuf/empty.proto";
 option go_package = ".;proto";
 
-
 // 注册服务，并且声明 DTO 和 VO
 service User{
     rpc GetUserList(PageInfo) returns (UserListResponse); // 用户列表
-    rpc GetUserByMobile(MobileRequest) returns (UserInfoResponse); //通过mobile查询用户
-    rpc GetUserById(IdRequest) returns (UserInfoResponse); //通过id查询用户
+    rpc GetUserByMobile(MobileRequest) returns (UserInfoResponse); // 通过mobile查询用户
+    rpc GetUserById(IdRequest) returns (UserInfoResponse); // 通过id查询用户
     rpc CreateUser(CreateUserInfo) returns (UserInfoResponse); // 添加用户
     rpc UpdateUser(UpdateUserInfo) returns (google.protobuf.Empty); // 更新用户
-    rpc CheckPassWord(PasswordCheckInfo) returns (CheckResponse); //检查密码
+    rpc CheckPassWord(PasswordCheckInfo) returns (CheckResponse); // 检查密码
 }
 
 message PasswordCheckInfo {
-    string password = 1;
-    string encryptedPassword = 2;
+    string password = 1; // 用户输入的原始密码
+    string encryptedPassword = 2; // 数据库中已经保存的加密后的密码
 }
 
 message CheckResponse{

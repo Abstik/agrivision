@@ -26,7 +26,6 @@ func main() {
 	// 通过命令行指定服务监听的ip地址和端口号
 	IP := flag.String("ip", "192.168.26.1", "ip地址")
 	Port := flag.Int("port", 50052, "端口号")
-	/*go run main.go -ip 0.0.0.0 -port 50052*/
 
 	//初始化
 	initialize.InitLogger() // 日志

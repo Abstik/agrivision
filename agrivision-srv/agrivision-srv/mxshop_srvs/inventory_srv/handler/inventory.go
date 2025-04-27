@@ -57,14 +57,16 @@ func (*InventoryServer) InvDetail(ctx context.Context, req *proto.GoodsInvInfo) 
 func (*InventoryServer) Sell(ctx context.Context, req *proto.SellInfo) (*emptypb.Empty, error) {
 	// 什么时候需要回滚：1.未查询到商品库存信息 2.商品库存不足，则回滚所有商品库存的修改
 
-	// TODO 将redis连接池设置为全局变量
+	// 创建redis客户端
 	client := goredislib.NewClient(&goredislib.Options{
 		Addr: "127.0.0.1:6379",
 	})
-
+	// 初始化一个redis连接池
 	pool := goredis.NewPool(client)
+	// 创建 Redis 锁实例（redsync 用于分布式锁的管理。分布式锁可以用于保证在分布式系统中，同一时刻只有一个进程或线程能访问共享资源）
 	rs := redsync.New(pool)
 
+	// 开启数据库事务
 	tx := global.DB.Begin()
 
 	sellDetail := model.StockSellDetail{
@@ -75,14 +77,14 @@ func (*InventoryServer) Sell(ctx context.Context, req *proto.SellInfo) (*emptypb
 	// 创建集合，保存商品和数量信息
 	var details []model.GoodsDetail
 
-	// 遍历参数中的商品数量信息集合，进行库存扣减
+	// 遍历参数中的商品数量信息集合，逐个商品进行库存扣减
 	for _, goodInfo := range req.GoodsInfo {
 		details = append(details, model.GoodsDetail{
 			Goods: goodInfo.GoodsId,
 			Num:   goodInfo.Num,
 		})
 
-		var inv model.Inventory
+		var inventory model.Inventory
 
 		// 获取redis分布式锁
 		mutex := rs.NewMutex(fmt.Sprintf("goods_%d", goodInfo.GoodsId))
@@ -91,20 +93,20 @@ func (*InventoryServer) Sell(ctx context.Context, req *proto.SellInfo) (*emptypb
 		}
 
 		// 根据商品id查询到商品的库存信息，如果没查询到则回滚事务
-		if result := global.DB.Where(&model.Inventory{Goods: goodInfo.GoodsId}).First(&inv); result.RowsAffected == 0 {
+		if result := global.DB.Where(&model.Inventory{Goods: goodInfo.GoodsId}).First(&inventory); result.RowsAffected == 0 {
 			tx.Rollback() // 回滚
 			return nil, status.Errorf(codes.InvalidArgument, "没有库存信息")
 		}
 
 		// 判断库存是否充足，如果不足则回滚事务
-		if inv.Stocks < goodInfo.Num {
+		if inventory.Stocks < goodInfo.Num {
 			tx.Rollback() // 回滚
 			return nil, status.Errorf(codes.ResourceExhausted, "库存不足")
 		}
 
 		// 如果库存充足，则扣减库存
-		inv.Stocks -= goodInfo.Num
-		tx.Save(&inv)
+		inventory.Stocks -= goodInfo.Num
+		tx.Save(&inventory)
 
 		// 释放redis分布式锁
 		if ok, err := mutex.Unlock(); !ok || err != nil {
@@ -128,8 +130,8 @@ func (*InventoryServer) Sell(ctx context.Context, req *proto.SellInfo) (*emptypb
 
 // 多个商品库存归还
 func (*InventoryServer) Reback(ctx context.Context, req *proto.SellInfo) (*emptypb.Empty, error) {
-	//库存归还： 1.订单超时归还 2.订单创建失败，归还之前扣减的库存 3.手动归还
-	// 开启数据库的事务， 循环扣减库存， 循环回滚库存
+	// 库存归还： 1.订单超时归还 2.订单创建失败，归还之前扣减的库存 3.手动归还
+	// 开启数据库的事务
 	tx := global.DB.Begin()
 
 	// 遍历商品库存列表，根据商品id查询库存，然后进行回滚
@@ -156,7 +158,7 @@ func (*InventoryServer) Reback(ctx context.Context, req *proto.SellInfo) (*empty
 // 尝试扣减库存
 func (*InventoryServer) TrySell(ctx context.Context, req *proto.SellInfo) (*emptypb.Empty, error) {
 	client := goredislib.NewClient(&goredislib.Options{
-		Addr: "192.168.26.2:6379",
+		Addr: "127.0.0.1:6379",
 	})
 	pool := goredis.NewPool(client)
 	rs := redsync.New(pool)
@@ -164,12 +166,7 @@ func (*InventoryServer) TrySell(ctx context.Context, req *proto.SellInfo) (*empt
 	tx := global.DB.Begin()
 	for _, goodInfo := range req.GoodsInfo {
 		var inv model.InventoryNew
-		//if result := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where(&model.Inventory{Goods:goodInfo.GoodsId}).First(&inv); result.RowsAffected == 0 {
-		//	tx.Rollback() //回滚之前的操作
-		//	return nil, status.Errorf(codes.InvalidArgument, "没有库存信息")
-		//}
 
-		//for {
 		mutex := rs.NewMutex(fmt.Sprintf("goods_%d", goodInfo.GoodsId))
 		if err := mutex.Lock(); err != nil {
 			return nil, status.Errorf(codes.Internal, "获取redis分布式锁异常")
@@ -187,9 +184,8 @@ func (*InventoryServer) TrySell(ctx context.Context, req *proto.SellInfo) (*empt
 			return nil, status.Errorf(codes.ResourceExhausted, "库存不足")
 		}
 
-		//扣减库存，会出现数据不一致的问题，分布式锁
-		//inv.Stocks -= goodInfo.Num
-		inv.Freeze += goodInfo.Num // 对库存进行预扣减（冻结）
+		// 对库存进行预扣减（冻结）
+		inv.Freeze += goodInfo.Num
 		tx.Save(&inv)
 
 		if ok, err := mutex.Unlock(); !ok || err != nil {
@@ -197,17 +193,13 @@ func (*InventoryServer) TrySell(ctx context.Context, req *proto.SellInfo) (*empt
 		}
 	}
 	tx.Commit()
-	//m.Unlock() //释放锁
 	return &emptypb.Empty{}, nil
 }
 
 // 取消扣减库存（归还库存）
 func (*InventoryServer) CancelSell(ctx context.Context, req *proto.SellInfo) (*emptypb.Empty, error) {
-	//扣减库存， 本地事务 [1:10,  2:5, 3: 20]
-	//数据库基本的一个应用场景：数据库事务
-	//并发情况之下 可能会出现超卖 1
 	client := goredislib.NewClient(&goredislib.Options{
-		Addr: "192.168.26.2:6379",
+		Addr: "127.0.0.1:6379",
 	})
 	pool := goredis.NewPool(client)
 	rs := redsync.New(pool)
@@ -216,12 +208,7 @@ func (*InventoryServer) CancelSell(ctx context.Context, req *proto.SellInfo) (*e
 
 	for _, goodInfo := range req.GoodsInfo {
 		var inv model.InventoryNew
-		//if result := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where(&model.Inventory{Goods:goodInfo.GoodsId}).First(&inv); result.RowsAffected == 0 {
-		//	tx.Rollback() //回滚之前的操作
-		//	return nil, status.Errorf(codes.InvalidArgument, "没有库存信息")
-		//}
 
-		//for {
 		mutex := rs.NewMutex(fmt.Sprintf("goods_%d", goodInfo.GoodsId))
 		if err := mutex.Lock(); err != nil {
 			return nil, status.Errorf(codes.Internal, "获取redis分布式锁异常")
@@ -231,12 +218,14 @@ func (*InventoryServer) CancelSell(ctx context.Context, req *proto.SellInfo) (*e
 			tx.Rollback() //回滚之前的操作
 			return nil, status.Errorf(codes.InvalidArgument, "没有库存信息")
 		}
+
 		// 判断库存是否充足
 		if inv.Stocks < goodInfo.Num {
 			tx.Rollback() //回滚之前的操作
 			return nil, status.Errorf(codes.ResourceExhausted, "库存不足")
 		}
-		//扣减， 会出现数据不一致的问题 - 锁，分布式锁
+
+		// 预归还库存（使用冻结字段）
 		inv.Freeze -= goodInfo.Num
 		tx.Save(&inv)
 
@@ -244,8 +233,46 @@ func (*InventoryServer) CancelSell(ctx context.Context, req *proto.SellInfo) (*e
 			return nil, status.Errorf(codes.Internal, "释放redis分布式锁异常")
 		}
 	}
+	tx.Commit()
+	return &emptypb.Empty{}, nil
+}
+
+// 确认扣减库存
+func (*InventoryServer) ConfirmSell(ctx context.Context, req *proto.SellInfo) (*emptypb.Empty, error) {
+	client := goredislib.NewClient(&goredislib.Options{
+		Addr: "127.0.0.1:6379",
+	})
+	pool := goredis.NewPool(client)
+	rs := redsync.New(pool)
+
+	tx := global.DB.Begin()
+	for _, goodInfo := range req.GoodsInfo {
+		var inv model.InventoryNew
+
+		mutex := rs.NewMutex(fmt.Sprintf("goods_%d", goodInfo.GoodsId))
+		if err := mutex.Lock(); err != nil {
+			return nil, status.Errorf(codes.Internal, "获取redis分布式锁异常")
+		}
+
+		if result := global.DB.Where(&model.Inventory{Goods: goodInfo.GoodsId}).First(&inv); result.RowsAffected == 0 {
+			tx.Rollback() // 回滚之前的操作
+			return nil, status.Errorf(codes.InvalidArgument, "没有库存信息")
+		}
+		// 判断库存是否充足
+		if inv.Stocks < goodInfo.Num {
+			tx.Rollback() //回滚之前的操作
+			return nil, status.Errorf(codes.ResourceExhausted, "库存不足")
+		}
+
+		inv.Stocks -= goodInfo.Num // 对库存进行扣减
+		inv.Freeze -= goodInfo.Num // 对冻结库存进行恢复
+		tx.Save(&inv)
+
+		if ok, err := mutex.Unlock(); !ok || err != nil {
+			return nil, status.Errorf(codes.Internal, "释放redis分布式锁异常")
+		}
+	}
 	tx.Commit() // 需要自己手动提交操作
-	//m.Unlock() //释放锁
 	return &emptypb.Empty{}, nil
 }
 
@@ -296,49 +323,4 @@ func AutoReback(ctx context.Context, msgs ...*primitive.MessageExt) (consumer.Co
 		return consumer.ConsumeSuccess, nil
 	}
 	return consumer.ConsumeSuccess, nil
-}
-
-// 确认扣减库存
-func (*InventoryServer) ConfirmSell(ctx context.Context, req *proto.SellInfo) (*emptypb.Empty, error) {
-	client := goredislib.NewClient(&goredislib.Options{
-		Addr: "192.168.26.2:6379",
-	})
-	pool := goredis.NewPool(client)
-	rs := redsync.New(pool)
-
-	tx := global.DB.Begin()
-	for _, goodInfo := range req.GoodsInfo {
-		var inv model.InventoryNew
-		//if result := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where(&model.Inventory{Goods:goodInfo.GoodsId}).First(&inv); result.RowsAffected == 0 {
-		//	tx.Rollback() //回滚之前的操作
-		//	return nil, status.Errorf(codes.InvalidArgument, "没有库存信息")
-		//}
-
-		//for {
-		mutex := rs.NewMutex(fmt.Sprintf("goods_%d", goodInfo.GoodsId))
-		if err := mutex.Lock(); err != nil {
-			return nil, status.Errorf(codes.Internal, "获取redis分布式锁异常")
-		}
-
-		if result := global.DB.Where(&model.Inventory{Goods: goodInfo.GoodsId}).First(&inv); result.RowsAffected == 0 {
-			tx.Rollback() //回滚之前的操作
-			return nil, status.Errorf(codes.InvalidArgument, "没有库存信息")
-		}
-		//判断库存是否充足
-		if inv.Stocks < goodInfo.Num {
-			tx.Rollback() //回滚之前的操作
-			return nil, status.Errorf(codes.ResourceExhausted, "库存不足")
-		}
-		//扣减， 会出现数据不一致的问题 - 锁，分布式锁
-		inv.Stocks -= goodInfo.Num // 对库存进行扣减
-		inv.Freeze -= goodInfo.Num // 对冻结库存进行恢复
-		tx.Save(&inv)
-
-		if ok, err := mutex.Unlock(); !ok || err != nil {
-			return nil, status.Errorf(codes.Internal, "释放redis分布式锁异常")
-		}
-	}
-	tx.Commit() // 需要自己手动提交操作
-	//m.Unlock() //释放锁
-	return &emptypb.Empty{}, nil
 }

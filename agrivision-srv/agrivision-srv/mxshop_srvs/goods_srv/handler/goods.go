@@ -80,7 +80,7 @@ func (s *GoodsServer) GoodsList(ctx context.Context, req *proto.GoodsFilterReque
 		}
 		var results []Result // 封装结果的id集合
 
-		// 用拼凑好的sql进行查询，将id封装到results集合
+		// 用拼凑好的sql查询三级分类，将分类id封装到results集合
 		global.DB.Model(model.Category{}).Raw(subQuery).Scan(&results)
 
 		// 将id集合填充到categoryIds中
@@ -89,7 +89,7 @@ func (s *GoodsServer) GoodsList(ctx context.Context, req *proto.GoodsFilterReque
 		}
 	}
 
-	// 2.分页查询，根据三级分类id集合查询商品列表
+	// 2.分页查询，根据三级分类id集合查询这些分类下的所有商品
 	if req.Pages == 0 {
 		req.Pages = 1
 	}
@@ -100,16 +100,18 @@ func (s *GoodsServer) GoodsList(ctx context.Context, req *proto.GoodsFilterReque
 		req.PagePerNums = 10
 	}
 
-	// 构建查询
+	// 构建查询sql语句
 	db := global.DB.Model(&model.Goods{})
 	if len(categoryIds) > 0 {
 		db = db.Where("category_id IN ?", categoryIds)
 	}
 
+	// 查询总数
 	var total int64
 	db.Count(&total)
 	goodsListResponse.Total = int32(total)
 
+	// 查询商品表，同时预加载类别和品牌信息
 	var goods []model.Goods
 	re := db.Preload("Category").Preload("Brands").
 		Offset(int((req.Pages - 1) * req.PagePerNums)).
@@ -166,11 +168,13 @@ func (s *GoodsServer) CreateGoods(ctx context.Context, req *proto.CreateGoodsInf
 		return nil, status.Errorf(codes.InvalidArgument, "品牌不存在")
 	}
 
+	// 封装商品信息，没有：stocks库存字段
 	goods := model.Goods{
-		Brands:          brand,
-		BrandsID:        brand.ID,
-		Category:        category,
-		CategoryID:      category.ID,
+		Brands:     brand,
+		BrandsID:   brand.ID,
+		Category:   category,
+		CategoryID: category.ID,
+
 		Name:            req.Name,
 		GoodsSn:         req.GoodsSn,
 		MarketPrice:     req.MarketPrice,
@@ -185,7 +189,6 @@ func (s *GoodsServer) CreateGoods(ctx context.Context, req *proto.CreateGoodsInf
 		OnSale:          req.OnSale,
 	}
 
-	//srv之间互相调用了
 	tx := global.DB.Begin()
 	result := tx.Save(&goods)
 	if result.Error != nil {
@@ -193,6 +196,7 @@ func (s *GoodsServer) CreateGoods(ctx context.Context, req *proto.CreateGoodsInf
 		return nil, result.Error
 	}
 	tx.Commit()
+
 	return &proto.GoodsInfoResponse{
 		Id: goods.ID,
 	}, nil
@@ -223,10 +227,12 @@ func (s *GoodsServer) UpdateGoods(ctx context.Context, req *proto.CreateGoodsInf
 		return nil, status.Errorf(codes.InvalidArgument, "品牌不存在")
 	}
 
+	// TODO 没有进行零值忽略
 	goods.Brands = brand
 	goods.BrandsID = brand.ID
 	goods.Category = category
 	goods.CategoryID = category.ID
+
 	goods.Name = req.Name
 	goods.GoodsSn = req.GoodsSn
 	goods.MarketPrice = req.MarketPrice

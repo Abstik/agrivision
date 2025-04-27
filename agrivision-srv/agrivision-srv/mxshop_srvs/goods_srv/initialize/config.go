@@ -13,12 +13,6 @@ import (
 	"mxshop_srvs/goods_srv/global"
 )
 
-/*
-1.读取本地配置文件
-2.连接 Nacos 服务器
-3.解析 Nacos 配置
-*/
-
 func GetEnvInfo(env string) bool {
 	viper.AutomaticEnv() // 自动加载环境变量
 	return viper.GetBool(env)
@@ -87,5 +81,4 @@ func InitConfig() {
 	if err != nil {
 		zap.S().Fatalf("读取nacos配置失败： %s", err.Error())
 	}
-	fmt.Println(&global.ServerConfig)
 }

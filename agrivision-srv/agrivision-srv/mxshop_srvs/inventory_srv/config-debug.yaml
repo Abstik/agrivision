@@ -3,5 +3,5 @@ port: 8848
 namespace: '23aff14e-4c5f-4f55-aa7c-94acc7f1e9fb'
 user: 'nacos'
 password: 'nacos'
-dataid: 'inventory.json'
+dataid: 'inventory-srv.json'
 group: 'dev'
