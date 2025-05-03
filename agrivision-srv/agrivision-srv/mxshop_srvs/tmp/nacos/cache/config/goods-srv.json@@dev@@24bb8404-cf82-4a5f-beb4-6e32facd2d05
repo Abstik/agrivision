@@ -7,7 +7,7 @@
         "port": 3306,
         "user": "my_user",
         "password": "325523",
-        "db": "mxshop_user_srv"
+        "db": "mxshop_goods_srv"
     },
     "consul": {
         "host": "192.168.26.2",

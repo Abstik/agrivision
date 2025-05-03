@@ -66,7 +66,6 @@ func main() {
 	if err != nil {
 		zap.S().Panic("服务注册失败:", err.Error())
 	}
-	zap.S().Debugf("启动服务器, 端口： %d", *Port)
 
 	//接收终止信号
 	quit := make(chan os.Signal)

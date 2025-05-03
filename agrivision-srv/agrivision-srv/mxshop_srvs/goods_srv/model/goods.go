@@ -87,7 +87,7 @@ type Goods struct {
 	FavNum   int32 `gorm:"type:int;default:0;not null"` // 收藏量
 
 	MarketPrice float32 `gorm:"not null"` // 市场价（平时价）
-	ShopPrice   float32 `gorm:"not null"` // 销售价（活动价）
+	ShopPrice   float32 `gorm:"not null"` // 本店价（活动价）
 
 	GoodsBrief      string   `gorm:"type:varchar(100);not null"`  // 商品简介
 	Images          GormList `gorm:"type:varchar(1000);not null"` // 商品图片（多张）

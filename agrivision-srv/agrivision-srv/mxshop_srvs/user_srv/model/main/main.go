@@ -39,13 +39,13 @@ func main() {
 		panic(err)
 	}
 
-	// 将管理员账户加入数据库（Jack 123456）
+	// 将管理员账户加入数据库（admin 123456）
 	options := &password.Options{SaltLen: 16, Iterations: 100, KeyLen: 32, HashFunction: sha512.New}
 	salt, encodedPwd := password.Encode("123456", options)
 	newPassword := fmt.Sprintf("$pbkdf2-sha512$%s$%s", salt, encodedPwd)
 
 	user := model.User{
-		NickName: "Jack",
+		NickName: "admin",
 		Mobile:   "13992893393",
 		Password: newPassword,
 		Role:     2,

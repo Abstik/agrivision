@@ -38,7 +38,7 @@ func InitConfig() {
 	if err := v.Unmarshal(&global.NacosConfig); err != nil {
 		panic(err)
 	}
-	zap.S().Infof("配置信息: %v", global.NacosConfig)
+	zap.S().Infof("nacos配置信息: %v", global.NacosConfig)
 
 	//从nacos中读取配置信息
 	sc := []constant.ServerConfig{

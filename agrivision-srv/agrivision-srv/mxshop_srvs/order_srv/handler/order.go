@@ -155,8 +155,8 @@ func (*OrderServer) OrderDetail(ctx context.Context, req *proto.OrderRequest) (*
 	// 定义订单详情结构体（冗余商品信息）（响应体）
 	var rsp proto.OrderInfoDetailResponse
 
-	// TODO 优化：管理员的userID为0 可以查询所有订单
 	// 根据订单id和用户id查询订单
+	// 如果是管理员则User: req.UserId为零值，会被忽略
 	if result := global.DB.Where(&model.OrderInfo{BaseModel: model.BaseModel{ID: req.Id}, User: req.UserId}).First(&order); result.RowsAffected == 0 {
 		return nil, status.Errorf(codes.NotFound, "订单不存在")
 	}

@@ -39,7 +39,7 @@ func InitConfig() {
 	if err := v.Unmarshal(&global.NacosConfig); err != nil {
 		panic(err)
 	}
-	zap.S().Infof("配置信息: %v", global.NacosConfig)
+	zap.S().Infof("nacos配置信息: %v", global.NacosConfig)
 
 	// 初始化Nacos客户端
 	sc := []constant.ServerConfig{ // Nacos服务器配置（IP 和端口）

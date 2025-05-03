@@ -15,8 +15,10 @@ service Goods{
     rpc CreateGoods(CreateGoodsInfo) returns (GoodsInfoResponse);
     // 删除商品
     rpc DeleteGoods(DeleteGoodsInfo) returns (google.protobuf.Empty);
-    // 修改商品
+    // 修改商品信息
     rpc UpdateGoods(CreateGoodsInfo) returns (google.protobuf.Empty);
+    // 修改商品状态
+    rpc UpdateGoodsStatus(CreateGoodsInfo) returns (google.protobuf.Empty);
     // 查询商品详情（单个）
     rpc GetGoodsDetail(GoodInfoRequest) returns(GoodsInfoResponse);
 

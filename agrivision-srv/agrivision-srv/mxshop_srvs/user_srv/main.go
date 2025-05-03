@@ -23,7 +23,7 @@ import (
 )
 
 func main() {
-	IP := flag.String("ip", "192.168.26.1", "ip地址")
+	IP := flag.String("ip", "0.0.0.0", "ip地址")
 	Port := flag.Int("port", 50051, "端口号")
 
 	// 初始化

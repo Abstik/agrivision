@@ -95,7 +95,6 @@ func main() {
 	if err != nil {
 		zap.S().Panic("服务注册失败:", err.Error())
 	}
-	zap.S().Debugf("启动服务器, 端口： %d", *Port)
 
 	// 创建一个RocketMQ消费者，处理订单超时的消息
 	c, _ := rocketmq.NewPushConsumer(

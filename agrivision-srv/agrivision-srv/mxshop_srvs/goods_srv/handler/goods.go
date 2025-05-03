@@ -210,6 +210,7 @@ func (s *GoodsServer) DeleteGoods(ctx context.Context, req *proto.DeleteGoodsInf
 	return &emptypb.Empty{}, nil
 }
 
+// 更新商品详情信息
 func (s *GoodsServer) UpdateGoods(ctx context.Context, req *proto.CreateGoodsInfo) (*emptypb.Empty, error) {
 	var goods model.Goods
 
@@ -217,21 +218,34 @@ func (s *GoodsServer) UpdateGoods(ctx context.Context, req *proto.CreateGoodsInf
 		return nil, status.Errorf(codes.NotFound, "商品不存在")
 	}
 
+	// 如果分类id是零值，表示只更新商品状态
+	if req.CategoryId == 0 {
+		goods.IsNew = req.IsNew
+		goods.IsHot = req.IsHot
+		goods.OnSale = req.OnSale
+
+		tx := global.DB.Begin()
+		result := tx.Select("is_new", "is_hot", "on_sale").Save(&goods)
+		if result.Error != nil {
+			tx.Rollback()
+			return nil, result.Error
+		}
+		tx.Commit()
+		return &emptypb.Empty{}, nil
+	}
+
+	// 如果不是零值，表示更新商品信息
 	var category model.Category
 	if result := global.DB.First(&category, req.CategoryId); result.RowsAffected == 0 {
 		return nil, status.Errorf(codes.InvalidArgument, "商品分类不存在")
 	}
+	goods.CategoryID = req.CategoryId
 
 	var brand model.Brands
 	if result := global.DB.First(&brand, req.BrandId); result.RowsAffected == 0 {
 		return nil, status.Errorf(codes.InvalidArgument, "品牌不存在")
 	}
-
-	// TODO 没有进行零值忽略
-	goods.Brands = brand
-	goods.BrandsID = brand.ID
-	goods.Category = category
-	goods.CategoryID = category.ID
+	goods.BrandsID = req.BrandId
 
 	goods.Name = req.Name
 	goods.GoodsSn = req.GoodsSn
@@ -242,12 +256,9 @@ func (s *GoodsServer) UpdateGoods(ctx context.Context, req *proto.CreateGoodsInf
 	goods.Images = req.Images
 	goods.DescImages = req.DescImages
 	goods.GoodsFrontImage = req.GoodsFrontImage
-	goods.IsNew = req.IsNew
-	goods.IsHot = req.IsHot
-	goods.OnSale = req.OnSale
 
 	tx := global.DB.Begin()
-	result := tx.Save(&goods)
+	result := tx.Select("category_id", "brands_id", "name", "goods_sn", "market_price", "shop_price", "goods_brief", "ship_free", "images", "desc_images", "goods_front_image").Save(&goods)
 	if result.Error != nil {
 		tx.Rollback()
 		return nil, result.Error
