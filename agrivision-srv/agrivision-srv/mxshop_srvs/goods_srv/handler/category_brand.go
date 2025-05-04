@@ -12,7 +12,7 @@ import (
 	"mxshop_srvs/goods_srv/proto"
 )
 
-// 分页查询所有 分类和品牌 的关联以及详细信息（一个分类对多个品牌）
+// 分页查询所有 分类和品牌 的关联以及详细信息（分类与品牌多对多）
 /* eg：苹果：西域美农
    苹果：良品铺子
    苹果：华圣
@@ -37,13 +37,14 @@ func (s *GoodsServer) CategoryBrandList(ctx context.Context, req *proto.Category
 				Name:           categoryBrand.Category.Name,
 				Level:          categoryBrand.Category.Level,
 				IsTab:          categoryBrand.Category.IsTab,
-				ParentCategory: categoryBrand.Category.ParentCategoryID,
+				ParentCategory: *categoryBrand.Category.ParentCategoryID,
 			},
 			Brand: &proto.BrandInfoResponse{
 				Id:   categoryBrand.Brands.ID,
 				Name: categoryBrand.Brands.Name,
 				Logo: categoryBrand.Brands.Logo,
 			},
+			Id: categoryBrand.ID,
 		})
 	}
 
@@ -85,7 +86,7 @@ func (s *GoodsServer) GetCategoryBrandList(ctx context.Context, req *proto.Categ
 func (s *GoodsServer) CreateCategoryBrand(ctx context.Context, req *proto.CategoryBrandRequest) (*proto.CategoryBrandResponse, error) {
 	var category model.Category
 	if result := global.DB.First(&category, req.CategoryId); result.RowsAffected == 0 {
-		return nil, status.Errorf(codes.InvalidArgument, "商品分类不存在")
+		return nil, status.Errorf(codes.InvalidArgument, "分类不存在")
 	}
 
 	var brand model.Brands

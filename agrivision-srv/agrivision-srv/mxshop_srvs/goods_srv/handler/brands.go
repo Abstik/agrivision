@@ -54,7 +54,7 @@ func (s *GoodsServer) CreateBrand(ctx context.Context, req *proto.BrandRequest) 
 		Name: req.Name,
 		Logo: req.Logo,
 	}
-	global.DB.Save(brand)
+	global.DB.Create(brand)
 
 	return &proto.BrandInfoResponse{Id: brand.ID}, nil
 }

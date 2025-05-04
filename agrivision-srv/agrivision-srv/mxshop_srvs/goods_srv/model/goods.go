@@ -8,7 +8,7 @@ type Category struct {
 	Name string `gorm:"type:varchar(20);not null" json:"name"`
 
 	// ParentCategoryID是外键字段
-	ParentCategoryID int32 `json:"parent"` // 父类别ID
+	ParentCategoryID *int32 `json:"parent"` // 父类别ID
 
 	// ParentCategory定义当前类和父类的关联，便于加载父分类的详细信息，属于BelongsTo关系，gorm会默认外键gorm:"foreignKey:ParentCategoryID;references:ID"
 	// 这个字段主要用于 GORM 查询时的内部管理，查询时可以通过Preload("ParentCategory")加载父分类，不返回到JSON响应中避免嵌套死循环。
@@ -46,7 +46,7 @@ type Brands struct {
 	Logo string `gorm:"type:varchar(200);default:'';not null"`
 }
 
-// 类别和品牌关联表
+// 第三级类别和品牌关联表
 type GoodsCategoryBrand struct {
 	BaseModel
 	CategoryID int32    `gorm:"type:int;index:idx_category_brand,unique"`
@@ -80,11 +80,11 @@ type Goods struct {
 	IsHot    bool `gorm:"default:false;not null"` // 是否热卖（广告位，给钱后设置其为热卖商品）
 
 	Name    string `gorm:"type:varchar(50);not null"` // 商品名称
-	GoodsSn string `gorm:"type:varchar(50);not null"` // 商品编号（与商家仓库内商品对应）
+	GoodsSn string `gorm:"type:varchar(50);not null"` // 商品编号（与商家仓库内商品对应）（可删）
 
-	ClickNum int32 `gorm:"type:int;default:0;not null"` // 点击量（商品被用户从列表页点进详情页）
-	SoldNum  int32 `gorm:"type:int;default:0;not null"` // 销量
-	FavNum   int32 `gorm:"type:int;default:0;not null"` // 收藏量
+	ClickNum int32 `gorm:"type:int;default:0;not null"` // 点击量（可删）
+	SoldNum  int32 `gorm:"type:int;default:0;not null"` // 销量（可删）
+	FavNum   int32 `gorm:"type:int;default:0;not null"` // 收藏量（可删）
 
 	MarketPrice float32 `gorm:"not null"` // 市场价（平时价）
 	ShopPrice   float32 `gorm:"not null"` // 本店价（活动价）

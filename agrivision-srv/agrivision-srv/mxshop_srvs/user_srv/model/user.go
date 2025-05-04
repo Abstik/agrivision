@@ -6,13 +6,12 @@ import (
 	"gorm.io/gorm"
 )
 
-// 自定义的gorm.model
+// 定义基础模型（重写gorm.Model{}）
 type BaseModel struct {
-	ID        int32     `gorm:"primarykey"`
-	CreatedAt time.Time `gorm:"column:add_time"`
-	UpdatedAt time.Time `gorm:"column:update_time"`
-	DeletedAt gorm.DeletedAt
-	IsDeleted bool
+	ID        int32          `gorm:"primarykey;type:int" json:"id"`
+	CreatedAt time.Time      `gorm:"column:add_time;autoCreateTime" json:"-"`
+	UpdatedAt time.Time      `gorm:"column:update_time;autoUpdateTime" json:"-"`
+	DeletedAt gorm.DeletedAt `json:"-"`
 }
 
 type User struct { // 数据库层面entity

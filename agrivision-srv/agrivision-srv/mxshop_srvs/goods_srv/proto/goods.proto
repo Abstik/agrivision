@@ -265,8 +265,8 @@ message GoodsInfoResponse {
     int32 favNum = 7;
     float marketPrice = 9;
     float shopPrice = 10;
-    string goodsBrief = 11;
-    string goodsDesc = 12; //商品描述
+    string goodsBrief = 11; //商品描述
+    string goodsDesc = 12;
     bool shipFree = 13;
     repeated string images = 14;
     repeated string descImages = 15;

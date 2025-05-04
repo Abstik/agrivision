@@ -14,6 +14,54 @@ import (
 )
 
 /*分类相关接口*/
+func (s *GoodsServer) CreateCategory(ctx context.Context, req *proto.CategoryInfoRequest) (*proto.CategoryInfoResponse, error) {
+	category := model.Category{}
+	category.Name = req.Name
+	category.Level = req.Level
+	category.IsTab = req.IsTab
+	if req.Level != 1 {
+		// 如果不是一级分类，则封装其父类别
+		category.ParentCategoryID = &req.ParentCategory
+	}
+
+	// 创建分类
+	tx := global.DB.Model(&model.Category{}).Create(&category)
+	if tx.RowsAffected == 0 {
+		return nil, status.Errorf(codes.Internal, "创建商品分类失败")
+	}
+	return &proto.CategoryInfoResponse{Id: category.ID}, nil
+}
+
+func (s *GoodsServer) DeleteCategory(ctx context.Context, req *proto.DeleteCategoryRequest) (*emptypb.Empty, error) {
+	if result := global.DB.Delete(&model.Category{}, req.Id); result.RowsAffected == 0 {
+		return nil, status.Errorf(codes.NotFound, "商品分类不存在")
+	}
+	return &emptypb.Empty{}, nil
+}
+
+func (s *GoodsServer) UpdateCategory(ctx context.Context, req *proto.CategoryInfoRequest) (*emptypb.Empty, error) {
+	var category model.Category
+
+	if result := global.DB.First(&category, req.Id); result.RowsAffected == 0 {
+		return nil, status.Errorf(codes.NotFound, "商品分类不存在")
+	}
+
+	if req.Name != "" {
+		category.Name = req.Name
+	}
+	if req.ParentCategory != 0 {
+		category.ParentCategoryID = &req.ParentCategory
+	}
+	if req.Level != 0 {
+		category.Level = req.Level
+	}
+
+	category.IsTab = req.IsTab
+
+	global.DB.Save(&category)
+
+	return &emptypb.Empty{}, nil
+}
 
 // 商品分类（查询所有分类，并按照分类等级依次展示）
 func (s *GoodsServer) GetAllCategorysList(context.Context, *emptypb.Empty) (*proto.CategoryListResponse, error) {
@@ -55,79 +103,30 @@ func (s *GoodsServer) GetSubCategory(ctx context.Context, req *proto.CategoryLis
 
 	// 封装当前分类的信息
 	categoryListResponse.Info = &proto.CategoryInfoResponse{
-		Id:             category.ID,
-		Name:           category.Name,
-		Level:          category.Level,
-		IsTab:          category.IsTab,
-		ParentCategory: category.ParentCategoryID,
+		Id:    category.ID,
+		Name:  category.Name,
+		Level: category.Level,
+		IsTab: category.IsTab,
+	}
+	if category.ParentCategoryID != nil {
+		categoryListResponse.Info.ParentCategory = *category.ParentCategoryID
 	}
 
 	var subCategory []model.Category
 	var subCategoryResponse []*proto.CategoryInfoResponse
 
 	// 根据当前分类的id查询子分类
-	global.DB.Where(&model.Category{ParentCategoryID: req.Id}).Find(&subCategory)
+	global.DB.Where(&model.Category{ParentCategoryID: &req.Id}).Find(&subCategory)
 	for _, subCategory := range subCategory {
 		subCategoryResponse = append(subCategoryResponse, &proto.CategoryInfoResponse{
 			Id:             subCategory.ID,
 			Name:           subCategory.Name,
 			Level:          subCategory.Level,
 			IsTab:          subCategory.IsTab,
-			ParentCategory: subCategory.ParentCategoryID,
+			ParentCategory: *subCategory.ParentCategoryID,
 		})
 	}
 
 	categoryListResponse.SubCategorys = subCategoryResponse
 	return &categoryListResponse, nil
-}
-func (s *GoodsServer) CreateCategory(ctx context.Context, req *proto.CategoryInfoRequest) (*proto.CategoryInfoResponse, error) {
-	category := model.Category{}
-	cMap := map[string]interface{}{}
-	cMap["name"] = req.Name
-	cMap["level"] = req.Level
-	cMap["is_tab"] = req.IsTab
-	if req.Level != 1 {
-		// 如果不是一级分类，则封装其父类别
-		cMap["parent_category_id"] = req.ParentCategory
-	}
-
-	// 创建分类
-	tx := global.DB.Model(&model.Category{}).Create(cMap)
-	if tx.RowsAffected == 0 {
-		return nil, status.Errorf(codes.Internal, "创建商品分类失败")
-	}
-	return &proto.CategoryInfoResponse{Id: category.ID}, nil
-}
-
-func (s *GoodsServer) DeleteCategory(ctx context.Context, req *proto.DeleteCategoryRequest) (*emptypb.Empty, error) {
-	if result := global.DB.Delete(&model.Category{}, req.Id); result.RowsAffected == 0 {
-		return nil, status.Errorf(codes.NotFound, "商品分类不存在")
-	}
-	return &emptypb.Empty{}, nil
-}
-
-func (s *GoodsServer) UpdateCategory(ctx context.Context, req *proto.CategoryInfoRequest) (*emptypb.Empty, error) {
-	var category model.Category
-
-	if result := global.DB.First(&category, req.Id); result.RowsAffected == 0 {
-		return nil, status.Errorf(codes.NotFound, "商品分类不存在")
-	}
-
-	if req.Name != "" {
-		category.Name = req.Name
-	}
-	if req.ParentCategory != 0 {
-		category.ParentCategoryID = req.ParentCategory
-	}
-	if req.Level != 0 {
-		category.Level = req.Level
-	}
-	// TODO 没进行零值判断
-	if req.IsTab {
-		category.IsTab = req.IsTab
-	}
-
-	global.DB.Save(&category)
-
-	return &emptypb.Empty{}, nil
 }
