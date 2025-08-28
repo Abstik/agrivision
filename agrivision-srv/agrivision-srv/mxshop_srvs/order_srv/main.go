@@ -100,12 +100,13 @@ func main() {
 	c, _ := rocketmq.NewPushConsumer(
 		consumer.WithNameServer([]string{"192.168.26.2:9876"}),
 		consumer.WithGroupName("mxshop-order"),
+		consumer.WithConsumeMessageBatchMaxSize(1),
 	)
 
 	// 订阅了名为 "order_timeout" 的主题，使用了默认的消息选择器，指定了 handler.OrderTimeout 作为消息处理函数，
-	if err := c.Subscribe("order_timeout", consumer.MessageSelector{}, handler.OrderTimeout); err != nil {
+	/*if err := c.Subscribe("order_timeout", consumer.MessageSelector{}, handler.OrderTimeout); err != nil {
 		fmt.Println("读取消息失败")
-	}
+	}*/
 	_ = c.Start()
 	// 不能让主goroutine退出
 

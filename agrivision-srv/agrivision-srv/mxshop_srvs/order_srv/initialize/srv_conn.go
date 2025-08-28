@@ -7,6 +7,7 @@ import (
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
 
+	proto2 "mxshop_srvs/goods_srv/proto"
 	"mxshop_srvs/order_srv/global"
 	"mxshop_srvs/order_srv/proto"
 )
@@ -25,7 +26,7 @@ func InitSrvConn() {
 	}
 
 	// 初始化商品服务连接
-	global.GoodsSrvClient = proto.NewGoodsClient(goodsConn)
+	global.GoodsSrvClient = proto2.NewGoodsClient(goodsConn)
 
 	//初始化库存服务连接
 	invConn, err := grpc.Dial(

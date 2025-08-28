@@ -16,7 +16,7 @@ import (
 func GetEnvInfo(env string) bool {
 	viper.AutomaticEnv()
 	return viper.GetBool(env)
-	//刚才设置的环境变量 想要生效 我们必须得重启goland
+	// 刚才设置的环境变量 想要生效 我们必须得重启goland
 }
 
 // 从nacos中读取全部配置，并将配置信息保存到全局变量中

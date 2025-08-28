@@ -168,7 +168,7 @@ func (s *GoodsServer) CreateGoods(ctx context.Context, req *proto.CreateGoodsInf
 		return nil, status.Errorf(codes.InvalidArgument, "品牌不存在")
 	}
 
-	// 封装商品信息，没有：stocks库存字段
+	// 封装商品信息，没有stocks库存字段
 	goods := model.Goods{
 		Brands:     brand,
 		BrandsID:   brand.ID,

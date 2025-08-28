@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/rand"
 	"time"
@@ -16,7 +17,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
+	"gorm.io/gorm"
 
+	proto2 "mxshop_srvs/goods_srv/proto"
 	"mxshop_srvs/order_srv/global"
 	"mxshop_srvs/order_srv/model"
 	"mxshop_srvs/order_srv/proto"
@@ -259,7 +262,7 @@ func (*OrderServer) UpdateOrderStatus(ctx context.Context, req *proto.OrderStatu
 
 // 实现事务监听接口的结构体
 // 由于接口中的方法，返回的是primitive.LocalTransactionState（事务状态），所以在执行完本地事务后，一些信息字段不能直接返回给客户端，需要存储到结构体中
-// 所以直接在监听者结构体中定义对应的字段ID和OrderAmount，存储返回的信息，直接从结构体中获取即可
+// 所以直接在监听者结构体中定义对应的字段：ID和OrderAmount，存储返回的信息，直接从结构体中获取即可
 type OrderListener struct {
 	Code        codes.Code // 返回的grpc中的code
 	Detail      string     // 返回的信息
@@ -286,9 +289,9 @@ func (o *OrderListener) ExecuteLocalTransaction(msg *primitive.Message) primitiv
 	// 获取父级span
 	parentSpan := opentracing.SpanFromContext(o.Ctx)
 
+	var shopCarts []model.ShoppingCart    // 购物车中该用户选中的商品集合(数据库查询返回封装)
 	var goodsIds []int32                  // 购物车中选中的商品id集合（为了通过id集合获取商品信息）
-	var shopCarts []model.ShoppingCart    // 购物车中该用户选中的商品集合
-	goodsNumsMap := make(map[int32]int32) // 购物车种该用过户选中的商品id和商品数量
+	goodsNumsMap := make(map[int32]int32) // 购物车中该用过户选中的商品id和商品数量
 
 	// 1.去购物车表中查找，该用户选中的商品集合
 	// 配置子级span
@@ -303,16 +306,16 @@ func (o *OrderListener) ExecuteLocalTransaction(msg *primitive.Message) primitiv
 	// 结束子级span
 	shopCartSpan.Finish()
 
-	// 2.封装商品id集合，和 商品id:商品数量 的map
+	// 2.封装商品id集合，和 商品id:商品数量的map
 	for _, shopCart := range shopCarts {
 		goodsIds = append(goodsIds, shopCart.Goods)
 		goodsNumsMap[shopCart.Goods] = shopCart.Nums
 	}
 
-	// 3.调用商品微服务，批量获取商品信息（根据商品id集合）
+	// 3.调用商品微服务，获取商品信息集合（根据商品id集合）
 	// 配置子级span
 	queryGoodsSpan := opentracing.GlobalTracer().StartSpan("query_goods", opentracing.ChildOf(parentSpan.Context()))
-	goods, err := global.GoodsSrvClient.BatchGetGoods(context.Background(), &proto.BatchGoodsIdInfo{Id: goodsIds})
+	goods, err := global.GoodsSrvClient.BatchGetGoods(context.Background(), &proto2.BatchGoodsIdInfo{Id: goodsIds})
 	if err != nil {
 		o.Code = codes.Internal
 		o.Detail = "批量查询商品信息失败"
@@ -322,9 +325,9 @@ func (o *OrderListener) ExecuteLocalTransaction(msg *primitive.Message) primitiv
 	// 结束子级span
 	queryGoodsSpan.Finish()
 
-	var orderAmount float32                // 订单总金额
-	var orderGoods []*model.OrderGoods     // 订单商品详情集合
-	var goodsInvInfo []*proto.GoodsInvInfo // 订单商品数量集合
+	var orderAmount float32                // 订单总金额（订单表）
+	var orderGoods []*model.OrderGoods     // 订单商品详情集合（订单商品表）
+	var goodsInvInfo []*proto.GoodsInvInfo // 订单商品数量集合（库存表）
 
 	// 4.遍历商品信息集合，封装 订单总金额 和 订单商品详情集合 和 订单商品数量集合
 	for _, good := range goods.Data {
@@ -354,24 +357,28 @@ func (o *OrderListener) ExecuteLocalTransaction(msg *primitive.Message) primitiv
 		// 对错误进行判断处理
 		st, _ := status.FromError(err)
 
-		// 如果是业务逻辑错误
-		if st.Code() == codes.InvalidArgument || st.Code() == codes.Internal || st.Code() == codes.ResourceExhausted {
+		switch st.Code() {
+		case codes.InvalidArgument, codes.Internal, codes.ResourceExhausted:
+			// 业务错误，回滚消息（不进行库存归还）
 			o.Code = st.Code()
 			o.Detail = "扣减库存失败"
-			// 这时扣减库存服务出错，库存服务内部进行数据库事务回滚，所以还没有进行库存扣减，不需要调库存归还的消息，所以回滚消息
 			return primitive.RollbackMessageState
+		default:
+			// 网络或未知错误，不确定库存是否扣减成功，返回 Unknown 触发延时回查
+			o.Code = st.Code()
+			o.Detail = "扣减库存失败"
+			return primitive.UnknowState
 		}
-
-		// TODO如果是网络问题（实际调用成功，但是因为网络问题返回失败）
 	}
 	// 结束子级span
 	queryInvSpan.Finish()
 
 	// 运行到这里，库存已经扣减成功。这里是分界线，分界线前执行失败则回滚事务消息，分界线后执行失败则提交事务消息
 
-	// 6.向订单表中插入订单
-	// 开启数据库事务
+	// 开启数据库事务（接下来操作的都是订单数据库中的表，在同一个数据库中可以使用事务）
 	tx := global.DB.Begin()
+
+	// 6.向订单表中插入订单
 	orderInfo.OrderMount = orderAmount
 
 	// 配置子级span
@@ -458,66 +465,91 @@ func (o *OrderListener) CheckLocalTransaction(msg *primitive.MessageExt) primiti
 	var orderInfo model.OrderInfo
 	_ = json.Unmarshal(msg.Body, &orderInfo)
 
-	// 查找订单表
-	if result := global.DB.Where(model.OrderInfo{OrderSn: orderInfo.OrderSn}).First(&orderInfo); result.RowsAffected == 0 {
-		// 如果订单表中没有此订单，说明本地事务执行失败，所以直接提交消息
-		// TODO缺陷：订单表中没有此订单，不代表本地事务已经将库存扣减了，可能还没扣减前就已经出错了，这是提交消息会造成库存多扣减（没有保证幂等性）
-		return primitive.CommitMessageState // 不能说明这里就是库存已经扣减了
+	// 查询库存扣减记录（保证库存扣减的幂等性，有时由于网络问题库存扣减返回失败，但实际库存已经扣减）
+	// 调用库存服务查询扣减状态
+	/*sellStatus, err := global.InventorySrvClient.SellHistoryQuery(context.Background(), &proto.OrderSn{OrderSn: orderInfo.OrderSn})
+	if err != nil {
+		zap.S().Errorf("库存服务查询异常: %v", err)
+		return primitive.UnknowState // 延时回查
 	}
 
-	// 如果存在此订单，说明本地事务执行成功，所以回滚消息
-	return primitive.RollbackMessageState
+	switch sellStatus.Status {
+	case proto.SellStatus_Success:
+		return primitive.RollbackMessageState // 本地事务成功，不归还库存
+	case proto.SellStatus_Failed:
+		return primitive.CommitMessageState // 扣减失败或未扣减，提交消息触发归还
+	default:
+		return primitive.Unknown // 状态未知，延时回查
+	}*/
+	var sellDetail model.StockSellDetail
+	result := global.DB.Where(model.StockSellDetail{OrderSn: orderInfo.OrderSn}).First(&sellDetail)
+	if result.Error != nil {
+		if errors.Is(result.Error, gorm.ErrRecordNotFound) {
+			// 可能是库存未扣减，或者事务未提交（延时回查）
+			return primitive.UnknowState
+		}
+		zap.S().Errorf("数据库查询异常: %v", result.Error)
+		// 再次延迟回查
+		return primitive.UnknowState
+	}
+
+	switch sellDetail.Status {
+	case 1:
+		return primitive.CommitMessageState // 已扣减，需要归还
+	case 2:
+		return primitive.RollbackMessageState // 已归还，丢弃消息
+	default:
+		return primitive.UnknowState
+	}
 }
 
 // 订单超时处理
-func OrderTimeout(ctx context.Context, msgs ...*primitive.MessageExt) (consumer.ConsumeResult, error) {
+func OrderTimeout(ctx context.Context, msg *primitive.MessageExt) (consumer.ConsumeResult, error) {
 	// 遍历所有消息中的订单
-	for i := range msgs {
-		// 将订单信息反序列化
-		var orderInfo model.OrderInfo
-		_ = json.Unmarshal(msgs[i].Body, &orderInfo)
+	// 将订单信息反序列化
+	var orderInfo model.OrderInfo
+	_ = json.Unmarshal(msg.Body, &orderInfo)
 
-		fmt.Printf("获取到订单超时消息: %v\n", time.Now())
+	fmt.Printf("获取到订单超时消息: %v\n", time.Now())
 
-		// 查询订单的支付状态
-		var order model.OrderInfo
-		if result := global.DB.Model(model.OrderInfo{}).Where(model.OrderInfo{OrderSn: orderInfo.OrderSn}).First(&order); result.RowsAffected == 0 {
-			// 如果订单表中没有此订单，则无需操作
-			return consumer.ConsumeSuccess, nil
+	// 查询订单的支付状态
+	var order model.OrderInfo
+	if result := global.DB.Model(model.OrderInfo{}).Where(model.OrderInfo{OrderSn: orderInfo.OrderSn}).First(&order); result.RowsAffected == 0 {
+		// 如果订单表中没有此订单，则无需操作
+		return consumer.ConsumeSuccess, nil
+	}
+
+	// 如果订单表中有此订单
+	if order.Status != "TRADE_SUCCESS" {
+		// 如果订单的状态不是交易成功，说明订单没有支付，但是已经超时，所以进行库存归还
+		tx := global.DB.Begin()
+
+		// 修改订单的状态为交易结束
+		order.Status = "TRADE_CLOSED"
+
+		// 更新订单表中此订单的订单状态
+		tx.Save(&order)
+
+		// 创建一个生产者
+		p, err := rocketmq.NewProducer(producer.WithNameServer([]string{"192.168.26.2:9876"}))
+		if err != nil {
+			panic("生成producer失败")
+		}
+		if err = p.Start(); err != nil {
+			panic("启动producer失败")
 		}
 
-		// 如果订单表中有此订单
-		if order.Status != "TRADE_SUCCESS" {
-			// 如果订单的状态不是交易成功，说明订单没有支付，但是已经超时，所以进行库存归还
-			tx := global.DB.Begin()
-
-			// 修改订单的状态为交易结束
-			order.Status = "TRADE_CLOSED"
-
-			// 更新订单表中此订单的订单状态
-			tx.Save(&order)
-
-			// 创建一个生产者
-			p, err := rocketmq.NewProducer(producer.WithNameServer([]string{"192.168.26.2:9876"}))
-			if err != nil {
-				panic("生成producer失败")
-			}
-			if err = p.Start(); err != nil {
-				panic("启动producer失败")
-			}
-
-			// 发送消息：将此订单消息发送出去进行库存归还，指定topic为库存归还
-			// 在inventory_srv/main.go中创建消费者，从此topic中消费消息，进行库存归还
-			_, err = p.SendSync(context.Background(), primitive.NewMessage("order_reback", msgs[i].Body))
-			if err != nil {
-				// 回滚数据库事务
-				tx.Rollback()
-				fmt.Printf("发送失败: %s\n", err)
-				return consumer.ConsumeRetryLater, nil
-			}
-
-			return consumer.ConsumeSuccess, nil
+		// 发送消息：将此订单消息发送出去进行库存归还，指定topic为库存归还
+		// 在inventory_srv/main.go中创建消费者，从此topic中消费消息，进行库存归还
+		_, err = p.SendSync(context.Background(), primitive.NewMessage("order_reback", msg.Body))
+		if err != nil {
+			// 回滚数据库事务
+			tx.Rollback()
+			fmt.Printf("发送失败: %s\n", err)
+			return consumer.ConsumeRetryLater, nil
 		}
+
+		return consumer.ConsumeSuccess, nil
 	}
 
 	// 如果订单的状态是交易成功，则不用库存归还

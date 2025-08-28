@@ -40,18 +40,18 @@ type InventoryNew struct {
 }
 
 // 订单结构体
-type Delivery struct {
-	Goods   int32  `gorm:"type:int;index"`    // 商品id
-	Nums    int32  `gorm:"type:int"`          // 商品数量
-	OrderSn string `gorm:"type:varchar(200)"` // 订单号
-	Status  string `gorm:"type:varchar(200)"` // 状态：1. 表示等待支付 2. 表示支付成功 3. 失败
-}
+//type Delivery struct {
+//	Goods   int32  `gorm:"type:int;index"`    // 商品id
+//	Nums    int32  `gorm:"type:int"`          // 商品数量
+//	OrderSn string `gorm:"type:varchar(200)"` // 订单号
+//	Status  string `gorm:"type:varchar(200)"` // 状态：1. 表示等待支付 2. 表示支付成功 3. 失败
+//}
 
 // 库存扣减历史结构体
 type StockSellDetail struct {
 	OrderSn string          `gorm:"type:varchar(200);index:idx_order_sn,unique;"` // 订单号
 	Status  int32           `gorm:"type:varchar(200)"`                            // 1表示已扣减 2表示已归还
-	Detail  GoodsDetailList `gorm:"type:varchar(200)"`                            // 扣减的商品信息（商品id:数量）
+	Detail  GoodsDetailList `gorm:"type:varchar(200)"`                            // 扣减的商品信息（商品id:数量），便于归还库存
 }
 
 //type InventoryHistory struct {

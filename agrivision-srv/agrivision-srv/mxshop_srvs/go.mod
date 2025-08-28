@@ -7,7 +7,7 @@ require (
 	github.com/apache/rocketmq-client-go/v2 v2.1.2
 	github.com/gin-gonic/gin v1.10.0
 	github.com/go-redis/redis/v8 v8.11.5
-	github.com/go-redsync/redsync/v4 v4.0.4
+	github.com/go-redsync/redsync/v4 v4.13.0
 	github.com/golang/protobuf v1.5.4
 	github.com/grpc-ecosystem/grpc-opentracing v0.0.0-20180507213350-8e809c8a8645
 	github.com/hashicorp/consul/api v1.32.0
@@ -19,7 +19,7 @@ require (
 	github.com/stretchr/testify v1.9.0
 	github.com/uber/jaeger-client-go v2.25.0+incompatible
 	go.uber.org/zap v1.24.0
-	golang.org/x/net v0.36.0
+	golang.org/x/net v0.34.0
 	google.golang.org/grpc v1.54.0
 	google.golang.org/protobuf v1.34.1
 	gorm.io/driver/mysql v1.5.7

@@ -1,6 +1,10 @@
 package model
 
-import "time"
+import (
+	"database/sql/driver"
+	"encoding/json"
+	"time"
+)
 
 // 购物车结构体（一个结构体只保存购物车中一种商品信息）
 type ShoppingCart struct {
@@ -42,4 +46,28 @@ type OrderGoods struct {
 	GoodsImage string `gorm:"type:varchar(200)"`
 	GoodsPrice float32
 	Nums       int32 `gorm:"type:int"`
+}
+
+// 自定义gorm类型，实现 driver.Valuer 接口，根据定义的类型，转换成数据库类型
+type GoodsDetail struct {
+	Goods int32
+	Num   int32
+}
+
+type GoodsDetailList []GoodsDetail
+
+func (g GoodsDetailList) Value() (driver.Value, error) {
+	return json.Marshal(g)
+}
+
+// 实现 sql.Scanner 接口，Scan 将 value 扫描至 Jsonb
+func (g *GoodsDetailList) Scan(value interface{}) error {
+	return json.Unmarshal(value.([]byte), &g)
+}
+
+// 库存扣减历史结构体
+type StockSellDetail struct {
+	OrderSn string          `gorm:"type:varchar(200);index:idx_order_sn,unique;"` // 订单号
+	Status  int32           `gorm:"type:varchar(200)"`                            // 1表示已扣减 2表示已归还
+	Detail  GoodsDetailList `gorm:"type:varchar(200)"`                            // 扣减的商品信息（商品id:数量），便于归还库存
 }
