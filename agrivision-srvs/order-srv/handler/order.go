@@ -266,7 +266,7 @@ func (*OrderServer) UpdateOrderStatus(ctx context.Context, req *proto.OrderStatu
 type OrderListener struct {
 	Code        codes.Code // 返回的grpc中的code
 	Detail      string     // 返回的信息
-	ID          int32      // 订单ID
+	ID          int32      // 订单号
 	OrderAmount float32    // 订单总金额
 	Ctx         context.Context
 }

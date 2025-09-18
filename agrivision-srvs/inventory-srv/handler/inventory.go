@@ -284,7 +284,7 @@ func (*InventoryServer) Sell(ctx context.Context, req *proto.SellInfo) (*emptypb
 		Status:  1,
 		Detail:  details,
 	}
-	if err := tx.Create(&sellDetail).Error; err != nil {
+	if err := tx.Save(&sellDetail).Error; err != nil {
 		tx.Rollback()
 		releaseLocks(locks)
 		return nil, status.Errorf(codes.Internal, "保存库存扣减历史失败")
